@@ -371,6 +371,10 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Intestazione elenco: "N ordini · X €" con i filtri; ogni giorno: "N ordini · X €" (calcolati sul server, non solo sulle righe caricate)
 - testID: `period-orders-filters`, `period-orders-search`, `period-orders-search-clear`, `period-orders-status-{stato|all}`, `period-orders-unpaid-toggle`, `period-orders-day-total-{data}`, `period-orders-empty`
 
+## Pulizia categoria Fit (Railway) — 2026-11-27 16:22 UTC ✅
+- Cancellate su richiesta le prove: "Fit Generico" (×2) e "Super Cous Cous" (nessun ordine, nessun menu); copia `/root/backups/fit_tests_backup_20261127_162157.json`
+- Unico piatto attivo in Fit: "Piatto Fit". Restano spenti (non visibili) i 10 vecchi piatti Fit della vecchia app, usati in 85 ordini passati
+
 
 ## Backlog aperto
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli
