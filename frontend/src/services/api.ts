@@ -16,10 +16,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Permessi cambiati dal titolare durante la sessione: si rinnova la sessione per aggiornare il menu
+let lastPermissionRefresh = 0;
+const PERMISSION_DENIED = 'Chiedi al titolare';
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config;
+    const detail = error.response?.data?.detail;
+    if (error.response?.status === 403 && typeof detail === 'string' && detail.includes(PERMISSION_DENIED) && Date.now() - lastPermissionRefresh > 15000) {
+      lastPermissionRefresh = Date.now();
+      useAuthStore.getState().refresh();
+    }
     if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true;
       if (await useAuthStore.getState().refresh()) {

@@ -386,8 +386,16 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Ora: pagina 62mm × altezza reale dell'etichetta (misurata prima della stampa sul blocco `.label`, min 40mm); etichette divise = 62×95mm l'una; margini 0 e 3mm di bordo interno (contenuto 56mm come prima). Nativo: stessa altezza stimata
 - Divisione etichette: i piatti già composti pesano per le modifiche stampate (SENZA/+), non per tutti gli ingredienti
 
+## Team, Impostazioni del titolare, Excel del periodo — 30/11 ✅ (iteration_27: backend 100%, frontend 100%; test_owner_team.py 18/18 + regressioni auth/tenant 71/71)
+- Scelte utente: personale entra con NOME UTENTE + password; per persona il titolare decide sezioni visibili (Ordini, Menu, Piatti, Clienti, Report e cucina) e se vede gli incassi; Excel una riga per ordine + foglio totali per giorno
+- Backend: ruolo `staff` (users: username unico, email interna `@team.bancomanda.invalid`, permissions {sections, revenue}); login accetta email o nome utente; `/api/owner/*` (solo titolare): settings, ftp-test, logo, team CRUD (elimina = soft delete che libera il nome utente; disattiva/password nuova = scollega i dispositivi)
+- Permessi applicati dal middleware (`backend/permissions.py`): scritture per sezione (ordini anche con Report per la cucina; cliente nuovo da Ordini), `/api/reports` serve Report, endpoint incassi servono "incassi", `/api/owner` e `/api/setup` sempre vietati al team. Le letture (es. elenco clienti per l'ordine) restano consentite
+- `GET /api/reports/orders-export` → xlsx (fogli "Ordini" e "Totali per giorno", stessi filtri dell'elenco; annullati in elenco ma esclusi dai totali; >20.000 ordini = 400)
+- Frontend: profilo (`AccountMenu`) nel menu laterale e nelle intestazioni su telefono, con Impostazioni e team (solo titolare, dopo conferma password), Cambia password, Esci; tolta la vecchia rotella/“Setup database” dal Report; schede nascoste e redirect per il team; Report senza incassi per chi non li vede; pulsante Excel nell'elenco ordini del periodo
+- Impostazioni condivise con il pannello superadmin (helper `save_settings`, `check_ftp`, `save_logo`, `remove_logo` in routes/superadmin.py)
 
 ## Backlog aperto
+- P2: elenco clienti "leggero" per il team senza sezione Clienti (oggi l'API restituisce l'elenco completo, serve agli ordini)
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli
 - P2: lint globale (setState in useEffect preesistenti)
 - In attesa: pulizia definitiva categorie "Base Fit"/"Proteine Fit" dopo il passaggio definitivo

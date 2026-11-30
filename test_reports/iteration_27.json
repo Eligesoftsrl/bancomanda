@@ -1,0 +1,37 @@
+{
+  "summary": "Tested owner settings + team management, staff login by username with section/revenue gating, and the Excel export of period orders (Pizzeria Napoli tenant only). Backend: test_owner_team.py ran 18/18 passing, plus manual API checks of staff 403s and xlsx content. Frontend (Playwright, 1366 desktop, 400 phone, 768 tablet): every requested flow works end-to-end. Account menu has the owner-only settings item. The password gate shows an error on a wrong password, then opens. Company save persisted on reopen and was restored. Site: closing days and messages saved; the saved FTP password stays saved when the field is left empty; FTP test shows a clear Italian error. Team checks all work: validations, duplicate username, create, read-only username, password reset, disable (login blocked) and double-tap remove. Staff mario.sala sees only Ordini and Report and is redirected away from /dishes, /menu and /customers. Staff Report has no revenue blocks and no 403 spam. Permission changes apply after re-login or reload. Excel downloads ordini_<start>_<end>.xlsx with a toast; the rows match the UI (69 orders, 1652 €) and follow the status and customer filters; the button is disabled when the list is empty. Owner sees 5 tabs on phone with no overflow; logout works. No critical bugs; a few minor UX and design points.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/customers (staff without 'customers' section)", "issue": "Middleware lets staff do every GET, so a staff member without the Clienti section can still read the full customer list with phone numbers and emails through the API. The UI hides the tab, but the data is exposed. This may be intended, because the order form uses customer lookup. If so, consider a slimmer lookup endpoint instead of the full list."},
+      {"endpoint": "GET /api/orders (staff without revenue)", "issue": "Order totals are visible to staff without revenue through the Orders section. This is probably by design, but the owner should know that revenue OFF only hides aggregates."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Report when permissions are revoked during an active session", "issue": "If the owner turns off revenue while the staff member is logged in, the next Periodo click gets 403s and a raw English toast 'Error loading range reports: Axio...'. It should refresh the session or permissions on a 403 STAFF_DENIED, or show an Italian message.", "selector": "report-mode-range", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Phone 400 PageHeader (Menu, Piatti, Clienti, Report)", "issues": ["The account avatar pill sits right after the title text instead of right-aligned, so its x position changes per page (228–313px).", "On Report the 'Aggiornato ora' sync pill wraps onto its own row under the title, wasting vertical space."]},
+      {"screen": "Tablet 768 Piatti", "issues": ["The avatar is at the end of the action buttons row (after 'Nuovo piatto'), not in the title row."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_owner_team.py", "/app/test_reports/pytest/owner_team.xml"],
+  "action_items": [
+    "(Low) Handle a 403 permission error on report endpoints: refresh the session or permissions and show an Italian message instead of the raw axios text.",
+    "(Low, design) Right-align the account avatar in the phone PageHeader and keep the Report sync pill on the title row.",
+    "(Optional) Decide whether staff without the Clienti section should be able to GET the full /api/customers list."
+  ],
+  "critical_code_review_comments": [
+    "permissions.staff_denied allows all READ_METHODS for every section, so read access is not limited by section (see backend minor issues).",
+    "app/(tabs)/reports.tsx is 1973 lines and should be split.",
+    "The orders-export date range has no limit apart from EXPORT_MAX_ORDERS. Rows past the cap are dropped silently, with no warning in the file."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100% (core flows); minor UX/design notes"},
+  "seed_data_creation": "Created staff TEST_Luca Cassa (@test_luca.qa), then removed it through the UI (soft delete). Company phone, closing day and closing message were changed and restored. mario.sala permissions were changed and restored to Ordini+Report with revenue OFF (checked via GET /api/owner/team). No data of giorgiobistrot was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Toast text: query [data-testid*=toast]. Team member cards: team-member-<username>. Downloads work with page.expect_download and save_as to /tmp; openpyxl is not available inside the browser tool, so analyse the file with backend python. The Pizzeria Napoli period 1–30 Nov 2026 has 69 orders and 1652 €. Mario's staff id is 6b0d8793ccc901341fadac18."
+}

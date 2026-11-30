@@ -1987,6 +1987,8 @@ async def export_period_orders(start_date: str, end_date: str, customer: Optiona
         query["status"] = status
     if unpaid_only:
         query["isPaid"] = {"$ne": True}
+    if await db.orders.count_documents(query) > EXPORT_MAX_ORDERS:
+        raise HTTPException(status_code=400, detail="Troppi ordini in questo periodo: scegli un periodo più breve")
     projection = {"receiptImage": 0}
     orders = await db.orders.find(query, projection).sort([("menuDate", 1), ("orderNumber", 1)]).to_list(EXPORT_MAX_ORDERS)
     content = await asyncio.to_thread(

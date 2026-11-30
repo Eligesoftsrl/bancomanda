@@ -25,7 +25,7 @@ export const PageHeader = ({ title, subtitle, right, children, testID }: Props) 
             <Text style={[styles.title, compact && styles.titleCompact]} testID="page-title">{title}</Text>
             {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
           </Appear>
-          {compact && account}
+          {compact && !!account && <View style={styles.accountEnd}>{account}</View>}
         </View>
         {(right || (!compact && account)) && (
           <Appear from="above" index={1} style={[styles.right, compact && styles.rightCompact]}>{right}{!compact && account}</Appear>
@@ -43,6 +43,7 @@ const styles = StyleSheet.create({
   rowCompact: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexShrink: 1 },
   titles: { flexShrink: 1, minWidth: 180 },
+  accountEnd: { marginLeft: 'auto' },
   title: { fontFamily: FONT, fontSize: 24, fontWeight: '800', color: C.text, letterSpacing: -0.5 },
   titleCompact: { fontSize: 20 },
   subtitle: { fontFamily: FONT, fontSize: 12, fontWeight: '600', color: C.muted, marginTop: 1 },

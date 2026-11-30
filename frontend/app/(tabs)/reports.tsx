@@ -66,6 +66,8 @@ export default function ReportsScreen() {
   
   // Report mode and date range
   const [reportMode, setReportMode] = useState<ReportMode>('daily');
+  // Incassi tolti dal titolare durante la sessione: si torna al giornaliero
+  if (!revenue && reportMode === 'range') setReportMode('daily');
   const [startDate, setStartDate] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   
