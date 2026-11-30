@@ -9,6 +9,7 @@ import { format } from 'date-fns';
 import { kitchenApi } from '../../src/services/api';
 import { useAppStore } from '../../src/store/appStore';
 import { SECTIONS, usePermissions } from '../../src/store/permissions';
+import { checkKitchenBell } from '../../src/services/kitchenBell';
 
 export default function TabLayout() {
   const selectedDate = useAppStore((s) => s.selectedDate);
@@ -34,6 +35,7 @@ export default function TabLayout() {
       const groups = await kitchenApi.getForDate(today);
       const total = groups.reduce((sum, g) => sum + g.pendingQuantity, 0);
       setPendingKitchen(total);
+      checkKitchenBell(today, groups);
     } catch {
       // fallisce silenziosamente
     }

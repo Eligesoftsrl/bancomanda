@@ -399,6 +399,11 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - `GET /api/reports/by-staff?start_date&end_date` (serve il permesso incassi): ordini e incasso per persona, esclusi annullati; id null = ordini senza autore
 - Report: card "Ordini presi oggi/nel periodo da ciascuno" (StaffWorkCard, solo per chi vede gli incassi) + riga "Preso da …" nell'elenco ordini del periodo (scelte utente: ordini + incasso; nome solo nell'elenco del Report)
 
+## Campanello cucina — 30/11 ✅ (verificato in browser: 1 suono al nuovo piatto, nessun suono ripetuto)
+- Suono `Ordine_Pronto.mp3` del cliente (asset pubblico) in `src/services/kitchenBell.ts`; pulsante `kitchen-bell-toggle` nella sezione Cucina del Report: acceso/spento per dispositivo (localStorage)
+- Suona a ogni nuovo piatto per la cucina di oggi (confronto per ordine+nome piatto tra un aggiornamento e il successivo: polling 15s del menu + aggiornamenti Cucina del Report); il primo tocco sullo schermo sblocca l'audio del browser (iPad)
+- Solo web (app installata nativa: nessun suono, manca libreria audio)
+
 ## Backlog aperto
 - P2: elenco clienti "leggero" per il team senza sezione Clienti (oggi l'API restituisce l'elenco completo, serve agli ordini)
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli

@@ -32,6 +32,8 @@ import { RevenueChart } from '../../src/components/reports/RevenueChart';
 import { DailyOverview } from '../../src/components/reports/DailyOverview';
 import { PeriodOrdersList } from '../../src/components/reports/PeriodOrdersList';
 import { StaffWorkCard } from '../../src/components/reports/StaffWorkCard';
+import { KitchenBellButton } from '../../src/components/reports/KitchenBellButton';
+import { checkKitchenBell } from '../../src/services/kitchenBell';
 import { HourPoint } from '../../src/components/reports/HourlyCompareChart';
 import { useWideLayout } from '../../src/theme/layout';
 
@@ -109,6 +111,7 @@ export default function ReportsScreen() {
       if (!silent) setIsLoadingKitchen(true);
       const data = await kitchenApi.getForDate(selectedDate);
       setKitchenGroups(data);
+      if (selectedDate === format(new Date(), 'yyyy-MM-dd')) checkKitchenBell(selectedDate, data);
     } catch (error) {
       console.error('Error loading kitchen:', error);
     } finally {
@@ -291,7 +294,10 @@ export default function ReportsScreen() {
     try {
       const promises: Promise<any>[] = [];
       if (reportMode === 'daily') {
-        promises.push(kitchenApi.getForDate(selectedDate).then(setKitchenGroups));
+        promises.push(kitchenApi.getForDate(selectedDate).then((data) => {
+          setKitchenGroups(data);
+          if (selectedDate === format(new Date(), 'yyyy-MM-dd')) checkKitchenBell(selectedDate, data);
+        }));
         promises.push(porzionaturApi.getForDate(selectedDate).then(setPorzionaturaGroups));
       }
       const unpaidPromise = reportMode === 'daily'
@@ -588,9 +594,12 @@ export default function ReportsScreen() {
                   </Text>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => loadKitchen()} style={styles.kitchenRefreshBtn} testID="kitchen-refresh">
-                <Ionicons name="refresh" size={20} color="#8965E5" />
-              </TouchableOpacity>
+              <View style={styles.kitchenActions}>
+                <KitchenBellButton />
+                <TouchableOpacity onPress={() => loadKitchen()} style={styles.kitchenRefreshBtn} testID="kitchen-refresh">
+                  <Ionicons name="refresh" size={20} color="#8965E5" />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {isLoadingKitchen ? (
@@ -1574,6 +1583,7 @@ const styles = StyleSheet.create({
     color: '#5A6A85',
     marginTop: 2,
   },
+  kitchenActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kitchenRefreshBtn: {
     width: 40,
     height: 40,
