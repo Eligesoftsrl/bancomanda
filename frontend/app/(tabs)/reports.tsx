@@ -10,20 +10,19 @@ import {
   ActivityIndicator,
   RefreshControl,
   Modal,
-  TextInput,
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { dismissToast, notify } from '../../src/store/toastStore';
+import { notify } from '../../src/store/toastStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { format, addDays, subDays, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { useAppStore } from '../../src/store/appStore';
-import { reportsApi, missedSalesApi, setupApi, ordersApi, kitchenApi, porzionaturApi, authApi, KitchenGroup } from '../../src/services/api';
+import { reportsApi, missedSalesApi, ordersApi, kitchenApi, porzionaturApi, KitchenGroup } from '../../src/services/api';
 import { DailySummary, DailyRevenuePoint, MissedSale, Order } from '../../src/types';
-import { AccountButton } from '../../src/components/AccountButton';
+import { usePermissions } from '../../src/store/permissions';
 import { C, FONT } from '../../src/theme/tokens';
 import { Appear } from '../../src/components/motion/Appear';
 import { PageHeader } from '../../src/components/ui2/PageHeader';
@@ -55,28 +54,15 @@ const CHANNEL_LABELS: Record<string, string> = {
 
 type ReportMode = 'daily' | 'range';
 
-interface SetupStatus {
-  database: string;
-  collections: Record<string, number>;
-  issues: { missing_initialPortions: number };
-  status: string;
-}
-
 export default function ReportsScreen() {
   const isCompactR = useWindowDimensions().width < 768;
   const { selectedDate, setSelectedDate } = useAppStore();
+  const { revenue, can } = usePermissions();
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [missedSales, setMissedSales] = useState<MissedSale[]>([]);
   const [topDishes, setTopDishes] = useState<any[]>([]);
-  
-  // Setup/Admin state
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [showSetupModal, setShowSetupModal] = useState(false);
-  const [password, setPassword] = useState('');
-  const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
-  const [isSetupLoading, setIsSetupLoading] = useState(false);
   
   // Report mode and date range
   const [reportMode, setReportMode] = useState<ReportMode>('daily');
@@ -175,6 +161,7 @@ export default function ReportsScreen() {
   const [ordersRefresh, setOrdersRefresh] = useState(0);
   const openedOrder = useRef(false);
   const openPeriodOrder = (order: Order) => {
+    if (!can('orders')) return notify('La sezione Ordini non è attiva per il tuo accesso', 'error');
     openedOrder.current = true;
     router.push({ pathname: '/', params: { openOrder: order.id, openDate: order.menuDate } } as any);
   };
@@ -221,6 +208,10 @@ export default function ReportsScreen() {
   const loadDailyData = async () => {
     try {
       setIsLoading(true);
+      if (!revenue) {
+        setMissedSales(await missedSalesApi.getAll(selectedDate));
+        return;
+      }
       // Ignora risposte arrivate in ritardo per una data già cambiata
       hourlyFor.current = selectedDate;
       reportsApi.getHourlyRevenue(selectedDate)
@@ -374,50 +365,6 @@ export default function ReportsScreen() {
     }
   };
 
-  // Setup/Admin functions
-  // Sblocco verificato dal server con la password dell'account (nessuna password scritta nell'app)
-  const handlePasswordSubmit = async () => {
-    try {
-      await authApi.verifyPassword(password);
-      dismissToast();
-      setShowPasswordModal(false);
-      setPassword('');
-      setShowSetupModal(true);
-      checkSetupStatus();
-    } catch (error: any) {
-      notify(error?.response?.data?.detail || 'Password non corretta', 'error');
-      setPassword('');
-    }
-  };
-
-  const checkSetupStatus = async () => {
-    try {
-      const status = await setupApi.getStatus();
-      setSetupStatus(status);
-    } catch (error) {
-      console.error('Error checking setup status:', error);
-    }
-  };
-
-  const runSetup = async () => {
-    setIsSetupLoading(true);
-    try {
-      const result = await setupApi.runSetup();
-      notify(`Setup completato: categorie aggiunte ${result.categories_added}, menu aggiornati ${result.menus_updated}`);
-      checkSetupStatus();
-    } catch (error) {
-      console.error('Error running setup:', error);
-      notify('Impossibile eseguire il setup del database', 'error');
-    } finally {
-      setIsSetupLoading(false);
-    }
-  };
-
-  const closeSetupModal = () => {
-    setShowSetupModal(false);
-    setSetupStatus(null);
-  };
-
   // Calculate total missed quantity
   const totalMissedQuantity = missedSales.reduce((acc, ms) => acc + (ms.quantity || 1), 0);
 
@@ -434,138 +381,10 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Password Modal */}
-      <Modal
-        visible={showPasswordModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setShowPasswordModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Ionicons name="lock-closed" size={40} color="#F2545B" />
-              <Text style={styles.modalTitle}>Area Riservata</Text>
-              <Text style={styles.modalSubtitle}>
-                Inserisci la password del tuo account (la stessa usata per accedere)
-              </Text>
-            </View>
-            <TextInput
-              style={styles.passwordInput}
-              placeholder="Password"
-              placeholderTextColor="#5A6A85"
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-              onSubmitEditing={handlePasswordSubmit}
-              autoFocus
-              testID="settings-password-input"
-            />
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => {
-                  setShowPasswordModal(false);
-                  setPassword('');
-                }}
-              >
-                <Text style={styles.cancelButtonText}>Annulla</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.loginButton}
-                onPress={handlePasswordSubmit}
-                testID="settings-password-submit"
-              >
-                <Text style={styles.loginButtonText}>Accedi</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Setup Modal */}
-      <Modal
-        visible={showSetupModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={closeSetupModal}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.setupModalContent}>
-            <View style={styles.setupModalHeader}>
-              <Text style={styles.setupModalTitle}>Impostazioni Admin</Text>
-              <TouchableOpacity onPress={closeSetupModal}>
-                <Ionicons name="close" size={28} color="#2A3547" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.setupModalBody}>
-              {/* Status Section */}
-              <View style={styles.setupSection}>
-                <View style={styles.setupSectionHeader}>
-                  <Text style={styles.setupSectionTitle}>Stato Database</Text>
-                  <TouchableOpacity onPress={checkSetupStatus}>
-                    <Ionicons name="refresh" size={20} color="#00A1FF" />
-                  </TouchableOpacity>
-                </View>
-
-                {setupStatus ? (
-                  <View style={styles.statusContainer}>
-                    <View style={styles.statusRow}>
-                      <Text style={styles.statusLabel}>Stato:</Text>
-                      <View style={[
-                        styles.statusBadge,
-                        setupStatus.status === 'ok' ? styles.statusOk : styles.statusWarning
-                      ]}>
-                        <Text style={styles.statusBadgeText}>
-                          {setupStatus.status === 'ok' ? 'OK' : 'Setup Necessario'}
-                        </Text>
-                      </View>
-                    </View>
-                    {setupStatus.issues.missing_initialPortions > 0 && (
-                      <View style={styles.warningBox}>
-                        <Ionicons name="warning" size={18} color="#FFAE1F" />
-                        <Text style={styles.warningText}>
-                          {setupStatus.issues.missing_initialPortions} piatti senza porzioni iniziali
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                ) : (
-                  <ActivityIndicator size="small" color="#00A1FF" />
-                )}
-              </View>
-
-              {/* Setup Action */}
-              <View style={styles.setupSection}>
-                <Text style={styles.setupSectionTitle}>Azioni</Text>
-                <TouchableOpacity
-                  style={[styles.setupButton, isSetupLoading && styles.setupButtonDisabled]}
-                  onPress={runSetup}
-                  disabled={isSetupLoading}
-                >
-                  {isSetupLoading ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <>
-                      <Ionicons name="build" size={20} color="#ffffff" />
-                      <Text style={styles.setupButtonText}>Esegui Setup Database</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-                <Text style={styles.setupHint}>
-                  Sincronizza categorie e campi mancanti nel database.
-                </Text>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
       {/* Header */}
       <PageHeader
         title="Report e Statistiche"
-        subtitle="Incassi, cucina e andamento dei piatti"
+        subtitle={revenue ? 'Incassi, cucina e andamento dei piatti' : 'Cucina, porzionatura e mancate vendite'}
         testID="reports-header"
         right={
           <>
@@ -585,19 +404,12 @@ export default function ReportsScreen() {
                 reportFreshness === 'error' && styles.reportSyncLabelError,
               ]}>{reportFreshnessLabel}</Text>
             </TouchableOpacity>
-            <AccountButton />
-            <TouchableOpacity
-              style={styles.settingsButton}
-              onPress={() => setShowPasswordModal(true)}
-              testID="report-settings-button"
-            >
-              <Ionicons name="settings-outline" size={22} color="#5A6A85" />
-            </TouchableOpacity>
           </>
         }
       >
         <View style={[styles.reportToolbar, isCompactR && styles.reportToolbarCompact]} testID="report-toolbar">
-        {/* Mode Selector */}
+        {/* Mode Selector (il periodo riguarda gli incassi) */}
+        {revenue && (
         <View style={[styles.modeSelector, isCompactR && styles.modeSelectorCompact]}>
           <TouchableOpacity
             style={[styles.modeButton, reportMode === 'daily' && styles.modeButtonActive]}
@@ -618,6 +430,7 @@ export default function ReportsScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        )}
         
         {/* Date Selector */}
         {reportMode === 'daily' ? (
@@ -703,7 +516,7 @@ export default function ReportsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A1FF" />
         }
       >
-        {reportMode === 'daily' && (
+        {reportMode === 'daily' && revenue && (
           <DailyOverview
             date={selectedDate}
             totalOrders={summary?.totalOrders || 0}
@@ -1032,16 +845,18 @@ export default function ReportsScreen() {
                   </TouchableOpacity>
                 </Appear>
               ))}
-              <View style={styles.unpaidTotalRow}>
-                <Text style={styles.unpaidTotalLabel}>Totale da incassare:</Text>
-                <Text style={styles.unpaidTotalValue}>{unpaidTotal.toFixed(2)} €</Text>
-              </View>
+              {revenue && (
+                <View style={styles.unpaidTotalRow}>
+                  <Text style={styles.unpaidTotalLabel}>Totale da incassare:</Text>
+                  <Text style={styles.unpaidTotalValue}>{unpaidTotal.toFixed(2)} €</Text>
+                </View>
+              )}
             </>
           )}
         </View>
         </View>
         <View style={[styles.sectionsCol, twoCols && styles.sectionsColSide]}>
-        {reportMode === 'daily' && (
+        {reportMode === 'daily' && revenue && (
           <>
             {/* Channel Breakdown */}
             <View style={styles.section}>
@@ -1068,7 +883,7 @@ export default function ReportsScreen() {
             </View>
           </>
         )}
-        {reportMode === 'daily' && (
+        {reportMode === 'daily' && revenue && (
           <>
             {/* Menu Availability */}
             <View style={styles.section}>
@@ -1095,6 +910,7 @@ export default function ReportsScreen() {
           </>
         )}
         {/* Top Dishes - Show in both modes */}
+        {revenue && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
             {reportMode === 'daily' ? 'Piatti Più Venduti (Storico)' : 'Piatti Più Venduti nel Periodo'}
@@ -1117,6 +933,7 @@ export default function ReportsScreen() {
             <Text style={styles.noDataText}>Nessun dato disponibile</Text>
           )}
         </View>
+        )}
         {/* Missed Sales */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -2038,14 +1855,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  settingsButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.sunken,
-  },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2160,190 +1969,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-  },
-  modalContent: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 24,
-    width: '100%',
-    maxWidth: 340,
-    maxHeight: '90%',
-    ...Platform.select({ web: { overflowY: 'auto' as any } }),
-  },
-  modalHeader: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontFamily: FONT,
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2A3547',
-    marginTop: 16,
-  },
-  modalSubtitle: {
-    fontFamily: FONT,
-    fontSize: 14,
-    color: '#5A6A85',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  passwordInput: {
-    fontFamily: FONT,
-    backgroundColor: '#F4F7FB',
-    borderRadius: 12,
-    padding: 14,
-    color: '#2A3547',
-    fontSize: 16,
-    marginBottom: 16,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  cancelButton: {
-    flex: 1,
-    backgroundColor: '#F4F7FB',
-    padding: 14,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  cancelButtonText: {
-    fontFamily: FONT,
-    color: '#5A6A85',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  loginButton: {
-    flex: 1,
-    backgroundColor: '#00A1FF',
-    padding: 14,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  loginButtonText: {
-    fontFamily: FONT,
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  // Setup Modal styles
-  setupModalContent: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '80%',
-  },
-  setupModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E6EB',
-  },
-  setupModalTitle: {
-    fontFamily: FONT,
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#2A3547',
-  },
-  setupModalBody: {
-    padding: 16,
-  },
-  setupSection: {
-    backgroundColor: '#F4F7FB',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16,
-  },
-  setupSectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  setupSectionTitle: {
-    fontFamily: FONT,
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2A3547',
-  },
-  statusContainer: {
-    gap: 10,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statusLabel: {
-    fontFamily: FONT,
-    color: '#5A6A85',
-    fontSize: 14,
-  },
-  statusValue: {
-    fontFamily: FONT,
-    color: '#2A3547',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  statusOk: {
-    backgroundColor: '#0E9F80',
-  },
-  statusWarning: {
-    backgroundColor: '#FFAE1F',
-  },
-  statusBadgeText: {
-    fontFamily: FONT,
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  warningBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF4E0',
-    padding: 10,
-    borderRadius: 14,
-    gap: 8,
-    marginTop: 4,
-  },
-  warningText: {
-    fontFamily: FONT,
-    color: '#FFAE1F',
-    fontSize: 13,
-    flex: 1,
-  },
-  setupButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#00A1FF',
-    padding: 14,
-    borderRadius: 999,
-    gap: 8,
-  },
-  setupButtonDisabled: {
-    opacity: 0.6,
-  },
-  setupButtonText: {
-    fontFamily: FONT,
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  setupHint: {
-    fontFamily: FONT,
-    color: '#5A6A85',
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 10,
   },
 });

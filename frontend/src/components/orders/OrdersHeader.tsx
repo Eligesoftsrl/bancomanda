@@ -5,6 +5,7 @@ import { PressableScale } from '../motion/PressableScale';
 import { PulseDot } from '../motion/PulseDot';
 import { Appear } from '../motion/Appear';
 import { C, FONT, R } from '../../theme/tokens';
+import { AccountMenu } from '../account/AccountMenu';
 
 type Props = {
   freshness: 'fresh' | 'stale' | 'error';
@@ -47,10 +48,18 @@ export const OrdersHeader = ({ freshness, freshnessLabel, onSync, selectedDate, 
       </Appear>
 
       <Appear from="above" index={1} style={compact ? styles.dateWrapCompact : undefined}>
-        <DatePill selectedDate={selectedDate} onChange={onChangeDate} compact={compact} />
+        <View style={{ flex: compact ? 1 : undefined }}>
+          <DatePill selectedDate={selectedDate} onChange={onChangeDate} compact={compact} />
+        </View>
+        {compact && !sidebar && <AccountMenu variant="rail" />}
       </Appear>
 
-      {!compact && <Appear from="above" index={2}>{sync}</Appear>}
+      {!compact && (
+        <Appear from="above" index={2} style={styles.rightRow}>
+          {sync}
+          {!sidebar && <AccountMenu />}
+        </Appear>
+      )}
     </View>
   );
 };
@@ -73,5 +82,6 @@ const styles = StyleSheet.create({
     borderRadius: R.pill, backgroundColor: C.sunken, borderWidth: 1, borderColor: C.border, minHeight: 44,
   },
   syncLabel: { fontFamily: FONT, fontSize: 12, fontWeight: '700', color: C.text2 },
-  dateWrapCompact: { alignSelf: 'stretch' },
+  dateWrapCompact: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rightRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

@@ -9,6 +9,10 @@ import { C, FONT, R, statusOf } from '../../theme/tokens';
 import { STATUS_LABELS, serviceOf } from '../orders/orderMeta';
 import { PeriodOrderRow } from './PeriodOrderRow';
 import { PeriodOrderFilters } from './PeriodOrderFilters';
+import { downloadOrdersExcel } from '../../services/ownerApi';
+import { formatApiError } from '../../store/authStore';
+import { notify } from '../../store/toastStore';
+import { PressableScale } from '../motion/PressableScale';
 
 const PAGE = 50;
 
@@ -22,6 +26,19 @@ export const PeriodOrdersList = ({ startDate, endDate, refreshKey, wide, onOpen 
   const [hasMore, setHasMore] = useState(false);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<PeriodFilters>({});
+  const [exporting, setExporting] = useState(false);
+
+  // Excel per il commercialista: gli stessi ordini dell'elenco, con i filtri attivi
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      notify(`Scaricato ${await downloadOrdersExcel(startDate, endDate, { ...filters, customer: search })}`);
+    } catch (e: any) {
+      notify(e?.response ? formatApiError(e, 'Esportazione non riuscita') : e?.message || 'Esportazione non riuscita', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // La ricerca parte quando si smette di scrivere
   useEffect(() => {
@@ -62,6 +79,11 @@ export const PeriodOrdersList = ({ startDate, endDate, refreshKey, wide, onOpen 
         <View style={styles.icon}><Ionicons name="list" size={20} color={C.primary} /></View>
         <Text style={styles.title}>Ordini del periodo</Text>
         <Text style={styles.count} testID="period-orders-count">{count} ordini · {revenue.toFixed(2)} €</Text>
+        <PressableScale onPress={exportExcel} disabled={exporting || orders.length === 0} testID="period-orders-export-excel"
+          style={[styles.excel, (exporting || orders.length === 0) && { opacity: 0.5 }]} accessibilityLabel="Scarica Excel">
+          {exporting ? <ActivityIndicator size="small" color={C.success} /> : <Ionicons name="download-outline" size={17} color={C.success} />}
+          <Text style={styles.excelText}>Excel</Text>
+        </PressableScale>
       </View>
       <PeriodOrderFilters search={search} onSearch={setSearch} filters={filters} onChange={setFilters} />
       {Object.entries(byDay).map(([day, list]) => (
@@ -95,6 +117,8 @@ const styles = StyleSheet.create({
   icon: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: FONT, flex: 1, fontSize: 17, fontWeight: '700', color: C.text },
   count: { fontFamily: FONT, fontSize: 14, fontWeight: '700', color: C.text2 },
+  excel: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: C.successSoft },
+  excelText: { fontFamily: FONT, fontSize: 14, fontWeight: '800', color: C.success },
   dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14, marginBottom: 6 },
   day: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: C.text2, textTransform: 'capitalize' },
   dayTotal: { fontFamily: FONT, fontSize: 13, fontWeight: '700', color: C.primaryDark, backgroundColor: C.primarySoft, paddingHorizontal: 10, paddingVertical: 3, borderRadius: R.pill },

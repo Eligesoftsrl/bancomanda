@@ -10,6 +10,8 @@ export interface AuthUser {
   role: string;
   tenant_id?: string | null;
   tenant_name?: string | null;
+  username?: string | null;
+  permissions?: { sections: string[]; revenue: boolean };
 }
 
 export interface StoredSession {

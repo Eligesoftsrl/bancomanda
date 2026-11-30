@@ -19,6 +19,7 @@ from auth.jwt_handler import (
 from auth.dependencies import get_current_user, CurrentUser, invalidate_password_version
 from models.user import UserRole
 from routes.legal import PRIVACY_VERSION
+from permissions import permissions_for
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -36,8 +37,8 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
+    email: str = Field(..., min_length=1, max_length=200)  # email del titolare o nome utente del team
+    password: str = Field(..., max_length=200)
 
 
 class RefreshRequest(BaseModel):
@@ -73,6 +74,8 @@ class UserResponse(BaseModel):
     role: str
     tenant_id: Optional[str] = None
     tenant_name: Optional[str] = None
+    username: Optional[str] = None
+    permissions: dict
 
 
 # ============ HELPERS ============
@@ -86,6 +89,8 @@ def user_to_response(user: dict, tenant_name: Optional[str] = None) -> dict:
         "role": user["role"],
         "tenant_id": user.get("tenant_id"),
         "tenant_name": tenant_name,
+        "username": user.get("username"),
+        "permissions": permissions_for(user),
     }
 
 
@@ -225,21 +230,21 @@ async def register(body: RegisterRequest, request: Request):
 
 @router.post("/login", response_model=TokenResponse)
 async def login(body: LoginRequest, request: Request):
-    """Login con email e password."""
+    """Login con email (titolare) o nome utente (team) e password."""
     db = request.app.state.db
-    email = body.email.lower()
-    
+    email = body.email.strip().lower()
+
     rules = _lock_rules(request, email)
     await _ensure_not_locked(db, rules)
 
-    user = await db.users.find_one({"email": email})
+    user = await db.users.find_one({"email": email} if "@" in email else {"username": email})
     # bcrypt viene eseguito sempre, anche se l'utente non esiste
     password_ok = verify_password(body.password, user["password_hash"] if user else DUMMY_PASSWORD_HASH)
     if not user or not password_ok:
         await _register_failed_attempt(db, rules)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email o password non validi"
+            detail="Credenziali non valide: controlla email o nome utente e password"
         )
 
     # Stato account mostrato solo a chi conosce la password

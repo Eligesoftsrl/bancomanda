@@ -10,7 +10,8 @@ from typing import Optional
 from starlette.responses import JSONResponse
 
 from auth.jwt_handler import verify_access_token
-from auth.dependencies import password_version as _password_version
+from auth.dependencies import password_version as _password_version, user_permissions
+from permissions import STAFF_DENIED_MESSAGE, staff_denied
 
 SCOPED_COLLECTIONS = {"categories", "dishes", "daily_menus", "orders", "customers", "missed_sales", "option_groups"}
 
@@ -126,6 +127,9 @@ class TenantContextMiddleware:
                 valid = await _password_version(self.db, claims["sub"]) == claims.get("pv", 0)
             if not valid:
                 response = JSONResponse({"detail": "Accesso richiesto"}, status_code=401)
+                return await response(scope, receive, send)
+            if claims.get("role") == "staff" and staff_denied(scope["method"], path, await user_permissions(self.db, claims["sub"])):
+                response = JSONResponse({"detail": STAFF_DENIED_MESSAGE}, status_code=403)
                 return await response(scope, receive, send)
             ctx = TenantContext(claims["tenant_id"], bool(claims.get("legacy")))
         reset_token = current_tenant.set(ctx)

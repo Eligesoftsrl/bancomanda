@@ -21,14 +21,24 @@ def invalidate_password_version(user_id: str) -> None:
     _pv_cache.pop(user_id, None)
 
 
-async def password_version(db, user_id: str) -> Optional[int]:
+async def _user_state(db, user_id: str) -> tuple:
     cached = _pv_cache.get(user_id)
-    if cached and cached[1] > time.monotonic():
-        return cached[0]
-    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"password_version": 1, "disabled": 1})
+    if cached and cached[2] > time.monotonic():
+        return cached[0], cached[1]
+    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"password_version": 1, "disabled": 1, "permissions": 1})
     version = None if not user or user.get("disabled") else user.get("password_version", 0)
-    _pv_cache[user_id] = (version, time.monotonic() + PV_CACHE_SECONDS)
-    return version
+    permissions = (user or {}).get("permissions")
+    _pv_cache[user_id] = (version, permissions, time.monotonic() + PV_CACHE_SECONDS)
+    return version, permissions
+
+
+async def password_version(db, user_id: str) -> Optional[int]:
+    return (await _user_state(db, user_id))[0]
+
+
+async def user_permissions(db, user_id: str) -> Optional[dict]:
+    """Permessi del membro del team (stessa cache della versione password)."""
+    return (await _user_state(db, user_id))[1]
 
 
 class CurrentUser:

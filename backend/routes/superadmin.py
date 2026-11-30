@@ -460,15 +460,7 @@ def _settings_out(t: dict) -> TenantSettingsOut:
     )
 
 
-@router.get("/tenants/{tenant_id}/settings", response_model=TenantSettingsOut)
-async def get_tenant_settings(tenant_id: str, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
-    return _settings_out(await _tenant_or_404(request.app.state.db, tenant_id))
-
-
-@router.put("/tenants/{tenant_id}/settings", response_model=TenantSettingsOut)
-async def update_tenant_settings(tenant_id: str, body: TenantSettingsIn, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
-    db = request.app.state.db
-    tenant = await _tenant_or_404(db, tenant_id)
+async def save_settings(db, tenant: dict, body: TenantSettingsIn) -> TenantSettingsOut:
     update = {
         "company": {k: v.strip() for k, v in body.company.model_dump().items()},
         "settings.closing_days": body.menu.closing_days,
@@ -492,10 +484,8 @@ async def update_tenant_settings(tenant_id: str, body: TenantSettingsIn, request
     return _settings_out(await db.tenants.find_one({"_id": tenant["_id"]}))
 
 
-@router.post("/tenants/{tenant_id}/ftp-test")
-async def test_tenant_ftp(tenant_id: str, body: FtpSettingsIn, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
+async def check_ftp(tenant: dict, body: FtpSettingsIn) -> dict:
     """Prova l'accesso FTP con i dati del modulo (password vuota = quella salvata)."""
-    tenant = await _tenant_or_404(request.app.state.db, tenant_id)
     saved = (tenant.get("settings") or {}).get("ftp") or {}
     form = {**saved, "host": body.host, "port": body.port, "user": body.user, "directory": body.directory}
     try:
@@ -508,10 +498,7 @@ async def test_tenant_ftp(tenant_id: str, body: FtpSettingsIn, request: Request,
     return {"ok": True, "message": message}
 
 
-@router.post("/tenants/{tenant_id}/logo", response_model=TenantSettingsOut)
-async def upload_tenant_logo(tenant_id: str, request: Request, file: UploadFile = File(...), user: CurrentUser = Depends(require_roles("superadmin"))):
-    db = request.app.state.db
-    tenant = await _tenant_or_404(db, tenant_id)
+async def save_logo(db, tenant: dict, file: UploadFile) -> TenantSettingsOut:
     raw = await file.read(MAX_LOGO_BYTES + 1)
     if len(raw) > MAX_LOGO_BYTES:
         raise HTTPException(status_code=413, detail="Logo troppo grande (massimo 5 MB)")
@@ -520,6 +507,7 @@ async def upload_tenant_logo(tenant_id: str, request: Request, file: UploadFile 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     now = datetime.now(timezone.utc)
+    tenant_id = str(tenant["_id"])
     await db.tenant_logos.update_one(
         {"tenant_id": tenant_id},
         {"$set": {"tenant_id": tenant_id, "content_type": "image/png", "data": Binary(data), "updated_at": now}},
@@ -529,10 +517,35 @@ async def upload_tenant_logo(tenant_id: str, request: Request, file: UploadFile 
     return _settings_out(await db.tenants.find_one({"_id": tenant["_id"]}))
 
 
+async def remove_logo(db, tenant: dict) -> TenantSettingsOut:
+    await db.tenant_logos.delete_one({"tenant_id": str(tenant["_id"])})
+    await db.tenants.update_one({"_id": tenant["_id"]}, {"$unset": {"logo_version": ""}})
+    return _settings_out(await db.tenants.find_one({"_id": tenant["_id"]}))
+
+
+@router.get("/tenants/{tenant_id}/settings", response_model=TenantSettingsOut)
+async def get_tenant_settings(tenant_id: str, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
+    return _settings_out(await _tenant_or_404(request.app.state.db, tenant_id))
+
+
+@router.put("/tenants/{tenant_id}/settings", response_model=TenantSettingsOut)
+async def update_tenant_settings(tenant_id: str, body: TenantSettingsIn, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
+    db = request.app.state.db
+    return await save_settings(db, await _tenant_or_404(db, tenant_id), body)
+
+
+@router.post("/tenants/{tenant_id}/ftp-test")
+async def test_tenant_ftp(tenant_id: str, body: FtpSettingsIn, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
+    return await check_ftp(await _tenant_or_404(request.app.state.db, tenant_id), body)
+
+
+@router.post("/tenants/{tenant_id}/logo", response_model=TenantSettingsOut)
+async def upload_tenant_logo(tenant_id: str, request: Request, file: UploadFile = File(...), user: CurrentUser = Depends(require_roles("superadmin"))):
+    db = request.app.state.db
+    return await save_logo(db, await _tenant_or_404(db, tenant_id), file)
+
+
 @router.delete("/tenants/{tenant_id}/logo", response_model=TenantSettingsOut)
 async def delete_tenant_logo(tenant_id: str, request: Request, user: CurrentUser = Depends(require_roles("superadmin"))):
     db = request.app.state.db
-    tenant = await _tenant_or_404(db, tenant_id)
-    await db.tenant_logos.delete_one({"tenant_id": tenant_id})
-    await db.tenants.update_one({"_id": tenant["_id"]}, {"$unset": {"logo_version": ""}})
-    return _settings_out(await db.tenants.find_one({"_id": tenant["_id"]}))
+    return await remove_logo(db, await _tenant_or_404(db, tenant_id))

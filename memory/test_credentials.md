@@ -19,7 +19,13 @@
 - **Role**: tenant_admin
 - **Tenant**: Pizzeria Napoli (slug: pizzeria-napoli), status attivo
 
-## Reports Tab → Gear Icon (impostazioni)
+## Team member (staff) of Pizzeria Napoli — login con NOME UTENTE
+- **Username**: mario.sala (si scrive nel campo "Email o nome utente")
+- **Password**: Sala12345!
+- **Role**: staff — sezioni: Ordini + Report e cucina, incassi NASCOSTI (modificabili dal titolare in Impostazioni → Team)
+
+## Impostazioni del titolare (ex rotella del Report)
+- Ora si aprono dal profilo: avatar in basso nel menu laterale (tablet/PC) o in alto nell'intestazione (telefono) → `account-menu-button` → "Impostazioni e team" (`account-menu-settings`), solo per il titolare.
 - La vecchia password fissa `eligesoft` NON esiste più: si sblocca con la password dell'account con cui si è entrati (verificata dal server, `POST /api/auth/verify-password`).
 - Es. Pizzeria Napoli → `Password123!`. 5 errori = blocco 15 minuti (429).
 - Blocco login: 5 errori per IP+email, 10 per account → 15 minuti (429). Nota: in preview l'IP di uscita alterna tra 2 indirizzi.

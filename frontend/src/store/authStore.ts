@@ -61,6 +61,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       const session = await sessionStorage.load();
       if (session?.refreshToken) {
         set({ status: 'authed', user: session.user, accessToken: session.accessToken, refreshToken: session.refreshToken });
+        get().refresh(); // aggiorna i permessi decisi dal titolare
       } else {
         set({ status: 'guest' });
       }

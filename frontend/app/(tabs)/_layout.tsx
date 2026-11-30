@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
 import { SideNav } from '../../src/components/SideNav';
 import { useWideLayout } from '../../src/theme/layout';
 import { TabIcon } from '../../src/components/TabIcon';
@@ -8,12 +8,23 @@ import { Platform, StyleSheet } from 'react-native';
 import { format } from 'date-fns';
 import { kitchenApi } from '../../src/services/api';
 import { useAppStore } from '../../src/store/appStore';
+import { SECTIONS, usePermissions } from '../../src/store/permissions';
 
 export default function TabLayout() {
   const selectedDate = useAppStore((s) => s.selectedDate);
   const [pendingKitchen, setPendingKitchen] = useState(0);
   const intervalRef = useRef<any>(null);
   const { wide } = useWideLayout();
+  const { can, firstPath } = usePermissions();
+  const pathname = usePathname();
+  const router = useRouter();
+  const hide = (route: string) => (can(SECTIONS.find((s) => s.route === route)?.id) ? {} : { href: null });
+
+  // Sezione non consentita al membro del team: si va alla prima che può vedere
+  useEffect(() => {
+    const current = SECTIONS.find((s) => (s.path === '/' ? pathname === '/' : pathname.startsWith(s.path)));
+    if (current && !can(current.id) && pathname !== firstPath) router.replace(firstPath as any);
+  }, [pathname, can, firstPath, router]);
 
   const refreshCount = async () => {
     // Il contatore riflette il giorno CORRENTE reale (non selectedDate scelta dall'utente),
@@ -59,6 +70,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          ...hide('index'),
           title: 'Ordini',
           tabBarIcon: ({ focused }) => <TabIcon name="receipt" focused={focused} />,
           tabBarButtonTestID: 'tab-bar-orders',
@@ -67,6 +79,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="menu"
         options={{
+          ...hide('menu'),
           title: 'Menu',
           tabBarIcon: ({ focused }) => <TabIcon name="restaurant" focused={focused} />,
           tabBarButtonTestID: 'tab-bar-menu',
@@ -75,6 +88,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="dishes"
         options={{
+          ...hide('dishes'),
           title: 'Piatti',
           tabBarIcon: ({ focused }) => <TabIcon name="fast-food" focused={focused} />,
           tabBarButtonTestID: 'tab-bar-dishes',
@@ -83,6 +97,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="customers"
         options={{
+          ...hide('customers'),
           title: 'Clienti',
           tabBarIcon: ({ focused }) => <TabIcon name="people" focused={focused} />,
           tabBarButtonTestID: 'tab-bar-customers',
@@ -91,6 +106,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="reports"
         options={{
+          ...hide('reports'),
           title: 'Report',
           tabBarIcon: ({ focused }) => <TabIcon name="bar-chart" focused={focused} />,
           tabBarButtonTestID: 'tab-bar-reports',

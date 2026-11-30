@@ -7,6 +7,8 @@ import { PressableScale } from './motion/PressableScale';
 import { Appear } from './motion/Appear';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
+import { sectionOfRoute, usePermissions } from '../store/permissions';
+import { AccountMenu } from './account/AccountMenu';
 import { C, FONT, R } from '../theme/tokens';
 import { SIDEBAR_RAIL, SIDEBAR_W } from '../theme/layout';
 
@@ -19,6 +21,7 @@ export const SideNav = ({ state, descriptors, emitter, navigateToTab }: TabBarPr
   const tenantName = useAuthStore((s) => s.user?.tenant_name || s.user?.name || '');
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const toggle = useUiStore((s) => s.toggleSidebar);
+  const { can } = usePermissions();
   const w = useSharedValue(collapsed ? SIDEBAR_RAIL : SIDEBAR_W);
   useEffect(() => {
     w.set(withTiming(collapsed ? SIDEBAR_RAIL : SIDEBAR_W, { duration: 260, easing: Easing.out(Easing.cubic) }));
@@ -44,6 +47,7 @@ export const SideNav = ({ state, descriptors, emitter, navigateToTab }: TabBarPr
       </PressableScale>
       {!collapsed && <Text style={styles.section}>Gestione</Text>}
       {state.routes.map((route, i) => {
+        if (!can(sectionOfRoute(route.name))) return null;
         const { options } = descriptors[route.key];
         const focused = state.index === i;
         const badge = options.tabBarBadge;
@@ -75,11 +79,9 @@ export const SideNav = ({ state, descriptors, emitter, navigateToTab }: TabBarPr
         );
       })}
       <View style={{ flex: 1 }} />
-      {collapsed && !!tenantName && (
-        <View style={styles.avatar} testID="side-nav-avatar" accessibilityLabel={tenantName}>
-          <Text style={styles.avatarText}>{tenantName.trim().charAt(0).toUpperCase()}</Text>
-        </View>
-      )}
+      <View testID="side-nav-account" style={collapsed ? undefined : { alignSelf: 'stretch' }}>
+        <AccountMenu variant={collapsed ? 'rail' : 'sidebar'} />
+      </View>
     </Animated.View>
   );
 };
@@ -106,6 +108,4 @@ const styles = StyleSheet.create({
   badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: C.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   badgeRail: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, borderWidth: 2, borderColor: C.surface },
   badgeText: { fontFamily: FONT, color: '#fff', fontSize: 11, fontWeight: '800' },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: FONT, fontSize: 17, fontWeight: '800', color: C.primary },
 });

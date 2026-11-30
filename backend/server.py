@@ -33,6 +33,7 @@ from tenancy import ScopedDatabase, TenantContextMiddleware
 from tenant_profile import FtpNotConfigured, current_tenant_doc, encrypt_secret, ftp_config, ftp_error_message, ftp_upload_menu_json, logo_data_url, menu_message
 from auth.jwt_handler import hash_password
 from auth.dependencies import CurrentUser, require_roles
+from orders_export import build_orders_workbook, filters_text
 from composable import CompositionEntry, PresetChanges, Selection, build_composition, composition_extra, load_groups, preset_changes, preset_summary, public_options, validate_group_ids
 
 # Collezioni dati filtrate automaticamente per locale (vedi tenancy.py)
@@ -59,6 +60,8 @@ app.state.client = client
 api_router = APIRouter(prefix="/api")
 
 # Import and include auth routers
+EXPORT_MAX_ORDERS = 20000
+XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 from routes.auth import router as auth_router
 from routes.superadmin import router as superadmin_router
 from routes.public import router as public_router
@@ -82,6 +85,8 @@ async def root_landing():
 # Admin dashboard
 from routes.admin_dashboard import router as admin_dashboard_router
 api_router.include_router(admin_dashboard_router)
+from routes.owner import router as owner_router
+api_router.include_router(owner_router)
 from composable import router as composable_router
 api_router.include_router(composable_router)
 
@@ -1968,6 +1973,28 @@ async def get_orders_by_day(start_date: str, end_date: str, customer: Optional[s
     return [{"date": r["_id"], "totalOrders": r["orders"], "totalRevenue": round(r["revenue"] or 0, 2)}
             async for r in db.orders.aggregate(pipeline)]
 
+@api_router.get("/reports/orders-export")
+async def export_period_orders(start_date: str, end_date: str, customer: Optional[str] = None,
+                               status: Optional[str] = None, unpaid_only: bool = False):
+    """Excel degli ordini del periodo con gli stessi filtri dell'elenco del Report"""
+    try:
+        if datetime.strptime(start_date, "%Y-%m-%d") > datetime.strptime(end_date, "%Y-%m-%d"):
+            raise ValueError
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Periodo non valido")
+    query = {**_customer_filter(customer), "menuDate": {"$gte": start_date, "$lte": end_date}}
+    if status:
+        query["status"] = status
+    if unpaid_only:
+        query["isPaid"] = {"$ne": True}
+    projection = {"receiptImage": 0}
+    orders = await db.orders.find(query, projection).sort([("menuDate", 1), ("orderNumber", 1)]).to_list(EXPORT_MAX_ORDERS)
+    content = await asyncio.to_thread(
+        build_orders_workbook, orders, start_date, end_date, filters_text((customer or "").strip(), status, unpaid_only)
+    )
+    return Response(content, media_type=XLSX_MEDIA_TYPE,
+                    headers={"Content-Disposition": f'attachment; filename="ordini_{start_date}_{end_date}.xlsx"'})
+
 @api_router.get("/reports/hourly-revenue")
 async def get_hourly_revenue(date: str):
     """Incasso e ordini ora per ora (ora italiana di arrivo) del giorno e del giorno prima"""
@@ -2608,6 +2635,7 @@ async def seed_legacy_tenant():
     await raw_db.login_attempts.create_index("identifier")
     await raw_db.login_attempts.create_index("last_attempt", expireAfterSeconds=86400)
     await raw_db.users.create_index("email", unique=True)
+    await raw_db.users.create_index("username", unique=True, sparse=True)
 
     # Superadmin (pannello /admin): creato solo se non ne esiste nessuno
     sa_email = (os.environ.get("SUPERADMIN_EMAIL") or "").strip().lower()

@@ -36,7 +36,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      setError('Inserisci email e password');
+      setError('Inserisci email o nome utente e la password');
       return;
     }
     setError('');
@@ -58,17 +58,17 @@ export default function LoginScreen() {
             <Text style={styles.title}>Accedi al tuo locale</Text>
             <Text style={styles.subtitle}>Resterai collegato su questo tablet finché non premi Esci.</Text>
 
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>Email o nome utente</Text>
             <TextInput
               style={styles.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="nome@locale.it"
+              placeholder="nome@locale.it oppure mario"
               placeholderTextColor="#98A4B8"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
-              autoComplete="email"
+              autoComplete="username"
               returnKeyType="next"
               testID="login-email-input"
             />
