@@ -292,7 +292,9 @@ export default function OrdersScreen() {
     
     const customer = customers.find(c => c.id === order.customerId);
     // Peso in righe: le scelte dei piatti componibili occupano mezza riga ciascuna
-    const weightOf = (it: typeof order.items[number]) => 1 + (it.composition?.length || 0) * 0.5;
+    const weightOf = (it: typeof order.items[number]) => 1 + (it.presetChanges
+      ? it.presetChanges.removed.length + it.presetChanges.added.length
+      : it.composition?.length || 0) * 0.5;
     const itemCount = Math.ceil(order.items.reduce((acc, it) => acc + weightOf(it), 0));
 
     // Split: oltre 10 righe → divide su più etichette (max 10 righe per etichetta)
@@ -370,14 +372,27 @@ export default function OrdersScreen() {
       </div>
     `;
 
+    // Altezza etichetta (rotolo 62mm): 95mm per etichetta se divisa, altrimenti stimata dal contenuto (65–95mm).
+    // Nel browser viene poi misurata sul contenuto vero.
+    const estimateMm = () => {
+      const deliveryMm = order.deliveryTime ? 10 * scale : 0;
+      const notesMm = order.notes ? (10 + Math.ceil(order.notes.length / 22) * 3.5) * scale : 0;
+      const itemsMm = order.items.reduce((acc, it) => {
+        const extraNameLines = Math.max(0, Math.floor(it.dishName.length / 24));
+        return acc + 7 * scale + extraNameLines * 4 * scale + (it.notes ? 5 * scale : 0);
+      }, 0);
+      return Math.min(95, Math.max(65, 35 * scale + deliveryMm + notesMm + itemsMm + 8));
+    };
+    const labelMm = needsSplit ? 95 : Math.round(estimateMm());
+
     const htmlContent = `
       <html>
         <head>
           <meta charset="UTF-8">
           <style>
             @page {
-              size: 60mm auto;
-              margin: 1.5mm 2mm 1.5mm 2mm;
+              size: 62mm ${labelMm}mm;
+              margin: 0;
             }
             * {
               box-sizing: border-box;
@@ -385,7 +400,7 @@ export default function OrdersScreen() {
               print-color-adjust: exact;
             }
             html, body {
-              width: 56mm;
+              width: 62mm;
               margin: 0;
               padding: 0;
               page-break-inside: avoid;
@@ -396,7 +411,7 @@ export default function OrdersScreen() {
               font-size: ${fs(9)}pt;
               line-height: 1.2;
               color: #000;
-              padding: 0;
+              padding: 1.5mm 3mm;
             }
             * {
               page-break-inside: avoid;
@@ -484,35 +499,21 @@ export default function OrdersScreen() {
 
     try {
       if (Platform.OS === 'web') {
-        // Web: open in new window
+        // Browser (Windows, iPad): la pagina è 62mm per l'altezza reale dell'etichetta, misurata prima di stampare.
+        // Con "60mm auto" (non valido) Chrome e Safari stampavano su A4.
+        const fitPage = needsSplit ? '' : `<script>
+          var h = Math.ceil(document.querySelector('.label').getBoundingClientRect().height * 25.4 / 96) + 5;
+          var st = document.createElement('style');
+          st.textContent = '@page { size: 62mm ' + Math.max(40, h) + 'mm; margin: 0; }';
+          document.head.appendChild(st);
+        </script>`;
         const printWindow = window.open('', '_blank');
         if (printWindow) {
-          printWindow.document.write(htmlContent + '<script>window.print();</script>');
+          printWindow.document.write(htmlContent.replace('</body>', `${fitPage}<script>window.print();</script></body>`));
           printWindow.document.close();
         }
       } else {
-        // Mobile (iOS/Android): genera PDF con dimensione esatta rotolo 62mm.
-        // Etichetta DK Brother = 62x100mm fissi.
-        // Se split: ogni "pagina" del PDF è una nuova etichetta → height = 95mm.
-        // Se singola: altezza calcolata in base al contenuto, max 95mm.
-        let heightPts: number;
-        if (needsSplit) {
-          heightPts = Math.round(95 * 2.83465);
-        } else {
-          const baseHeightMm = 35 * scale;
-          const perItemMm = 7 * scale;
-          const perItemNoteMm = 5 * scale;
-          const deliveryMm = order.deliveryTime ? 10 * scale : 0;
-          const notesMm = order.notes ? (10 + Math.ceil(order.notes.length / 22) * 3.5) * scale : 0;
-          const itemsMm = order.items.reduce((acc, it) => {
-            const extraNameLines = Math.max(0, Math.floor(it.dishName.length / 24));
-            return acc + perItemMm + extraNameLines * 4 * scale + (it.notes ? perItemNoteMm : 0);
-          }, 0);
-          const calcMm = baseHeightMm + deliveryMm + notesMm + itemsMm + 8;
-          const totalMm = Math.min(95, Math.max(65, calcMm));
-          heightPts = Math.round(totalMm * 2.83465);
-        }
-
+        const heightPts = Math.round(labelMm * 2.83465);
         await Print.printAsync({
           html: htmlContent,
           width: 176,                // 62mm fissi

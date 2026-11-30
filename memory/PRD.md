@@ -375,6 +375,17 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Cancellate su richiesta le prove: "Fit Generico" (×2) e "Super Cous Cous" (nessun ordine, nessun menu); copia `/root/backups/fit_tests_backup_20261127_162157.json`
 - Unico piatto attivo in Fit: "Piatto Fit". Restano spenti (non visibili) i 10 vecchi piatti Fit della vecchia app, usati in 85 ordini passati
 
+## Aggiornamento del 30/11 (prima del passaggio, domani 1/12 si parte con Bancomanda) — 30/11 ~13:00 UTC ✅
+- `/root/final_sync2.py` (copia `/root/backups/final_sync2_backup_*.json`): cancellati i 7 ordini doppi del 28/11 scritti prima nella nuova app (la vecchia ha il giorno completo: 19), le 3 copie dei piatti (Orecchiette con Broccoletti pugliesi, Polpette di manzo con patate e piselli, seconda Frittatina di spinaci); tolti i menu 28/11 e 30/11 della nuova app (indice unico per data) e presi quelli della vecchia
+- Sync: +87 ordini, +2 piatti, +2 menu; menu 30/11 con Piatto Fit (22 porzioni); #62 Baio 24/11 "non pagato" (scelta utente)
+- Tenuti (scelta utente) nome e prezzo nuovi: Filetto di orata… 10 €, Zuppetta di zucca… 7 €, Spezzato di pollo… 8,50 €; tenuto il cliente "Lidia de Santis"
+- Parità: 6.634 ordini = vecchia app; ultimo #69 del 30/11 12:57 UTC. La vecchia app era ancora in servizio: serve un ultimo sync a fine servizio
+
+## Stampa comanda dal browser (Windows, iPad) — 30/11 ✅ (verificato con PDF di Chromium)
+- Causa A4: `@page { size: 60mm auto }` non è valido (due valori devono essere misure) → il browser lo ignorava. Su iPad la vecchia app andava con Expo Go (stampa nativa a misura)
+- Ora: pagina 62mm × altezza reale dell'etichetta (misurata prima della stampa sul blocco `.label`, min 40mm); etichette divise = 62×95mm l'una; margini 0 e 3mm di bordo interno (contenuto 56mm come prima). Nativo: stessa altezza stimata
+- Divisione etichette: i piatti già composti pesano per le modifiche stampate (SENZA/+), non per tutti gli ingredienti
+
 
 ## Backlog aperto
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli
