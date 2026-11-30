@@ -400,7 +400,7 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Report: card "Ordini presi oggi/nel periodo da ciascuno" (StaffWorkCard, solo per chi vede gli incassi) + riga "Preso da …" nell'elenco ordini del periodo (scelte utente: ordini + incasso; nome solo nell'elenco del Report)
 
 ## Campanello cucina — 30/11 ✅ (verificato in browser: 1 suono al nuovo piatto, nessun suono ripetuto)
-- Suono `Ordine_Pronto.mp3` del cliente (asset pubblico) in `src/services/kitchenBell.ts`; pulsante `kitchen-bell-toggle` nella sezione Cucina del Report: acceso/spento per dispositivo (localStorage)
+- Suono `nuovo_piatto.mp3` del cliente (asset pubblico; `Ordine_Pronto.mp3` è pubblico ma non ancora usato, pensato per "piatto pronto") in `src/services/kitchenBell.ts`; pulsante `kitchen-bell-toggle` nella sezione Cucina del Report: acceso/spento per dispositivo (localStorage)
 - Suona a ogni nuovo piatto per la cucina di oggi (confronto per ordine+nome piatto tra un aggiornamento e il successivo: polling 15s del menu + aggiornamenti Cucina del Report); il primo tocco sullo schermo sblocca l'audio del browser (iPad)
 - Solo web (app installata nativa: nessun suono, manca libreria audio)
 

@@ -2,8 +2,8 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { notify } from '../store/toastStore';
 
-// Suono caricato dal titolare (file pubblico)
-const SOUND_URL = 'https://customer-assets-gfyr7b9c.emergentagent.net/job_bistrot-hub--1m3cnv6f/artifacts/5fa124fbed75b8b7_Ordine_Pronto.mp3';
+// Suono "nuovo piatto" caricato dal titolare (file pubblico)
+const SOUND_URL = 'https://customer-assets-gfyr7b9c.emergentagent.net/job_bistrot-hub--1m3cnv6f/artifacts/553f9a4d6a318d6e_nuovo_piatto.mp3';
 const KEY = 'bancomanda.kitchenBell';
 const isWeb = Platform.OS === 'web';
 
