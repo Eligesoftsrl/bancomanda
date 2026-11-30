@@ -31,6 +31,7 @@ import { StatCard } from '../../src/components/ui2/StatCard';
 import { RevenueChart } from '../../src/components/reports/RevenueChart';
 import { DailyOverview } from '../../src/components/reports/DailyOverview';
 import { PeriodOrdersList } from '../../src/components/reports/PeriodOrdersList';
+import { StaffWorkCard } from '../../src/components/reports/StaffWorkCard';
 import { HourPoint } from '../../src/components/reports/HourlyCompareChart';
 import { useWideLayout } from '../../src/theme/layout';
 
@@ -528,6 +529,9 @@ export default function ReportsScreen() {
             wide={contentWidth >= 760}
           />
         )}
+        {reportMode === 'daily' && revenue && (
+          <StaffWorkCard startDate={selectedDate} endDate={selectedDate} refreshKey={lastReportSyncAt} title="Ordini presi oggi da ciascuno" />
+        )}
 
         {/* Summary Cards */}
         {reportMode === 'range' && (
@@ -560,6 +564,9 @@ export default function ReportsScreen() {
         )}
 
         {reportMode === 'range' && <RevenueChart data={dailyRevenue} loading={isLoading} />}
+        {reportMode === 'range' && (
+          <StaffWorkCard startDate={startDate} endDate={endDate} refreshKey={ordersRefresh} title="Ordini presi nel periodo da ciascuno" />
+        )}
         {reportMode === 'range' && (
           <PeriodOrdersList startDate={startDate} endDate={endDate} refreshKey={ordersRefresh} wide={contentWidth >= 760} onOpen={openPeriodOrder} />
         )}

@@ -33,6 +33,12 @@ export const PeriodOrderRow = ({ order, wide, status, service, onPress }: Props)
         )}
       </View>
       <Text style={styles.items} numberOfLines={wide ? 1 : 2}>{itemsText(order)}</Text>
+      {!!order.takenBy && (
+        <View style={styles.by} testID={`period-order-taken-by-${order.id}`}>
+          <Ionicons name="person-circle-outline" size={14} color={C.secondary} />
+          <Text style={styles.byText} numberOfLines={1}>Preso da {order.takenBy.name}</Text>
+        </View>
+      )}
     </View>
     <View style={[styles.side, wide && styles.sideWide]}>
       <View style={[styles.pill, { backgroundColor: status.tone.bg }]}>
@@ -58,6 +64,8 @@ const styles = StyleSheet.create({
   svc: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   svcText: { fontFamily: FONT, fontSize: 12, color: C.text2 },
   items: { fontFamily: FONT, fontSize: 13, color: C.text2 },
+  by: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
+  byText: { fontFamily: FONT, fontSize: 12, fontWeight: '700', color: C.secondary },
   side: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 14 },
   sideWide: { marginLeft: 0 },
   pill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: R.pill },

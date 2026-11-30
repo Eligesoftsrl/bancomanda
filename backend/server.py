@@ -32,7 +32,7 @@ raw_db = client[DB_NAME]
 from tenancy import ScopedDatabase, TenantContextMiddleware
 from tenant_profile import FtpNotConfigured, current_tenant_doc, encrypt_secret, ftp_config, ftp_error_message, ftp_upload_menu_json, logo_data_url, menu_message
 from auth.jwt_handler import hash_password
-from auth.dependencies import CurrentUser, require_roles
+from auth.dependencies import CurrentUser, get_current_user, require_roles
 from orders_export import build_orders_workbook, filters_text
 from composable import CompositionEntry, PresetChanges, Selection, build_composition, composition_extra, load_groups, preset_changes, preset_summary, public_options, validate_group_ids
 
@@ -288,11 +288,17 @@ class OrderItemUpdate(BaseModel):
     sendToKitchen: Optional[bool] = None  # flag "manda in cucina" (per tutti i piatti)
     selections: Optional[List[Selection]] = None  # nuova composizione (piatti componibili)
 
+class OrderAuthor(BaseModel):
+    id: str
+    name: str
+    role: str = "staff"
+
 class Order(OrderBase):
     id: str
     orderNumber: int
     menuDate: str
     createdAt: datetime
+    takenBy: Optional[OrderAuthor] = None  # chi ha preso l'ordine (assente negli ordini più vecchi)
 
 # Mancate Vendite (Missed Sales)
 class MissedSaleBase(BaseModel):
@@ -845,8 +851,13 @@ async def tenant_branding():
 
 # ============ ROUTES - ORDERS ============
 
+async def _order_author(user: CurrentUser) -> dict:
+    doc = await raw_db.users.find_one({"_id": ObjectId(user.id)}, {"name": 1})
+    return {"id": user.id, "name": (doc or {}).get("name") or user.email, "role": "staff" if user.role == "staff" else "owner"}
+
+
 @api_router.post("/orders", response_model=Order)
-async def create_order(order: OrderCreate, menu_date: str):
+async def create_order(order: OrderCreate, menu_date: str, user: CurrentUser = Depends(get_current_user)):
     # Verify menu exists for this date
     menu = await db.daily_menus.find_one({"date": menu_date})
     if not menu:
@@ -872,7 +883,8 @@ async def create_order(order: OrderCreate, menu_date: str):
         "customerName": order.customerName,
         "notes": order.notes or "",
         "deliveryTime": order.deliveryTime or "",
-        "createdAt": datetime.utcnow()
+        "createdAt": datetime.utcnow(),
+        "takenBy": await _order_author(user),
     }
     
     result = await db.orders.insert_one(order_dict)
@@ -1996,6 +2008,23 @@ async def export_period_orders(start_date: str, end_date: str, customer: Optiona
     )
     return Response(content, media_type=XLSX_MEDIA_TYPE,
                     headers={"Content-Disposition": f'attachment; filename="ordini_{start_date}_{end_date}.xlsx"'})
+
+@api_router.get("/reports/by-staff")
+async def get_orders_by_staff(start_date: str, end_date: str):
+    """Ordini presi e incasso per persona (titolare e team); id None = ordini senza autore registrato"""
+    pipeline = [
+        {"$match": {"menuDate": {"$gte": start_date, "$lte": end_date}, "status": {"$ne": "annullato"}}},
+        {"$sort": {"createdAt": 1}},
+        {"$group": {
+            "_id": "$takenBy.id", "name": {"$last": "$takenBy.name"}, "role": {"$last": "$takenBy.role"},
+            "orders": {"$sum": 1}, "revenue": {"$sum": "$total"},
+        }},
+        {"$sort": {"revenue": -1}},
+    ]
+    return [{
+        "id": r["_id"], "name": r["name"] if r["_id"] else None, "role": r["role"] if r["_id"] else None,
+        "totalOrders": r["orders"], "totalRevenue": round(r["revenue"] or 0, 2),
+    } async for r in db.orders.aggregate(pipeline)]
 
 @api_router.get("/reports/hourly-revenue")
 async def get_hourly_revenue(date: str):

@@ -394,6 +394,11 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Frontend: profilo (`AccountMenu`) nel menu laterale e nelle intestazioni su telefono, con Impostazioni e team (solo titolare, dopo conferma password), Cambia password, Esci; tolta la vecchia rotella/“Setup database” dal Report; schede nascoste e redirect per il team; Report senza incassi per chi non li vede; pulsante Excel nell'elenco ordini del periodo
 - Impostazioni condivise con il pannello superadmin (helper `save_settings`, `check_ftp`, `save_logo`, `remove_logo` in routes/superadmin.py)
 
+## Turni del team: chi ha preso ogni ordine — 30/11 ✅ (test_orders_by_staff.py 3/3 + test_owner_team 18/18, screenshot desktop)
+- Ogni nuovo ordine salva `takenBy {id, name, role owner|staff}` (POST /api/orders usa l'utente collegato); ordini vecchi senza autore
+- `GET /api/reports/by-staff?start_date&end_date` (serve il permesso incassi): ordini e incasso per persona, esclusi annullati; id null = ordini senza autore
+- Report: card "Ordini presi oggi/nel periodo da ciascuno" (StaffWorkCard, solo per chi vede gli incassi) + riga "Preso da …" nell'elenco ordini del periodo (scelte utente: ordini + incasso; nome solo nell'elenco del Report)
+
 ## Backlog aperto
 - P2: elenco clienti "leggero" per il team senza sezione Clienti (oggi l'API restituisce l'elenco completo, serve agli ordini)
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli

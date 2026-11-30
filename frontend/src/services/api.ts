@@ -335,6 +335,9 @@ const periodParams = (f: PeriodFilters): Record<string, string> => ({
   ...(f.unpaidOnly ? { unpaid_only: 'true' } : {}),
 });
 
+// Ordini presi e incasso per persona (id null = ordini senza autore registrato)
+export type StaffTotal = { id: string | null; name: string | null; role: 'owner' | 'staff' | null; totalOrders: number; totalRevenue: number };
+
 // Reports API
 export const reportsApi = {
   getDailySummary: async (date: string): Promise<DailySummary> => {
@@ -354,6 +357,10 @@ export const reportsApi = {
   getOrdersByDay: async (startDate: string, endDate: string, f: PeriodFilters = {}): Promise<DayTotal[]> => {
     const params = new URLSearchParams({ start_date: startDate, end_date: endDate, ...periodParams(f) });
     const response = await api.get(`/reports/orders-by-day?${params.toString()}`);
+    return response.data;
+  },
+  getByStaff: async (startDate: string, endDate: string): Promise<StaffTotal[]> => {
+    const response = await api.get(`/reports/by-staff?start_date=${startDate}&end_date=${endDate}`);
     return response.data;
   },
   getRangeSummary: async (startDate: string, endDate: string): Promise<{ totalOrders: number; totalRevenue: number }> => {

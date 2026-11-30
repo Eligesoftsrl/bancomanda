@@ -112,6 +112,7 @@ export interface Order {
   notes: string;
   deliveryTime?: string;
   createdAt: string;
+  takenBy?: { id: string; name: string; role: 'owner' | 'staff' } | null;
 }
 
 export interface MissedSale {

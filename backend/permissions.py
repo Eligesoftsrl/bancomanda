@@ -9,7 +9,7 @@ OWNER_ONLY = ("/api/owner", "/api/setup")
 REVENUE_PATHS = (
     "/api/reports/daily-summary", "/api/reports/range-summary", "/api/reports/daily-revenue",
     "/api/reports/hourly-revenue", "/api/reports/orders-by-day", "/api/reports/orders-export",
-    "/api/reports/top-dishes",
+    "/api/reports/top-dishes", "/api/reports/by-staff",
 )
 # Modifiche consentite per sezione (le azioni di cucina del Report scrivono sugli ordini)
 WRITE_RULES = (
