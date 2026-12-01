@@ -421,6 +421,12 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - QL-800 = solo USB, niente AirPrint → dall'iPad non è stampabile direttamente (serve QL-810W/QL-820NWB o stampare dal PC)
 - PC Windows: Preferenze di stampa del QL-800 → Formato carta 62mm (rotolo continuo DK-22205), lunghezza 100 mm; in Chrome destinazione "Brother QL-800", Altre impostazioni → Formato carta 62mm, Margini Nessuno, Scala 100, senza intestazioni
 
+## Aggiornamento dati Giorgio Bistrot 01/12 (vecchia → nuova, prima della partenza del 02/12) ✅
+- Script `/root/final_sync3.py` (dry-run poi esecuzione, backup `/root/backups/final_sync3_backup_20261201_190356.json`)
+- +61 ordini del 01/12 (ultimo #62 alle 13:07); #39 (30/11) e #49 (19/11) pagati come nella vecchia; cancellate prove #70/#71 del 30/11 (scelta utente)
+- Menu 01/12: tenuto quello della vecchia (con i 61 ordini; Fit convertito in "Piatto Fit" 22 porzioni), tolto quello vuoto della nuova app
+- Tenuti i valori della nuova app su 18 piatti (8 nomi/prezzi + 10 ingredienti Fit); "Salmone arancia e finocchio" nascosto (attivo=false), resta "Trancio di salmone con finocchio e arancia"; categorie Base/Proteine Fit non ricreate
+
 ## Backlog aperto
 - P2: elenco clienti "leggero" per il team senza sezione Clienti (oggi l'API restituisce l'elenco completo, serve agli ordini)
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli
