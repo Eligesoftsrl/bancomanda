@@ -404,6 +404,11 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Suona a ogni nuovo piatto per la cucina di oggi (confronto per ordine+nome piatto tra un aggiornamento e il successivo: polling 15s del menu + aggiornamenti Cucina del Report); il primo tocco sullo schermo sblocca l'audio del browser (iPad)
 - Solo web (app installata nativa: nessun suono, manca libreria audio)
 
+## Stampa etichette Brother QL-800 — nota 30/11 (nessuna modifica al codice)
+- Il PDF dell'app è già 62 mm: l'A4 in anteprima dipende da stampante/driver, il browser non può imporre la carta a una stampante fisica
+- QL-800 = solo USB, niente AirPrint → dall'iPad non è stampabile direttamente (serve QL-810W/QL-820NWB o stampare dal PC)
+- PC Windows: Preferenze di stampa del QL-800 → Formato carta 62mm (rotolo continuo DK-22205), lunghezza 100 mm; in Chrome destinazione "Brother QL-800", Altre impostazioni → Formato carta 62mm, Margini Nessuno, Scala 100, senza intestazioni
+
 ## Backlog aperto
 - P2: elenco clienti "leggero" per il team senza sezione Clienti (oggi l'API restituisce l'elenco completo, serve agli ordini)
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli
