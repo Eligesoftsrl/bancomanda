@@ -20,6 +20,7 @@ import { ChipScroller } from '../../src/components/ChipScroller';
 import { QuickCustomerForm } from '../../src/components/orders/QuickCustomerForm';
 import { notify } from '../../src/store/toastStore';
 import { escapeHtml } from '../../src/utils/escapeHtml';
+import { isAppleTouch, shareLabelPdf } from '../../src/utils/orderLabelPdf';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
@@ -330,6 +331,14 @@ export default function OrdersScreen() {
     const serviceLabel = order.serviceType === 'da_consegnare' ? 'DA CONSEGNARE' :
       order.serviceType === 'da_ritirare' ? 'DA RITIRARE' : 'IN SEDE';
 
+    // Righe sotto il piatto: modifiche "SENZA / +" dei piatti già composti o scelte dei componibili
+    const extraLines = (item: typeof order.items[number]) => item.presetChanges
+      ? [...item.presetChanges.removed.map((n) => ({ text: `SENZA ${n}`, bold: true })), ...item.presetChanges.added.map((n) => ({ text: `+ ${n}`, bold: true }))]
+      : (item.composition || []).map((c, ci) => ({
+          text: `${ci > 0 && c.groupId !== item.composition![0].groupId ? '+ ' : ''}${c.name}${c.quantity > 1 ? ` ×${c.quantity}` : ''}`,
+          bold: false,
+        }));
+
     // Genera HTML di una singola etichetta
     const renderLabel = (items: typeof order.items, pageNum: number, isFirst: boolean, isLast: boolean) => `
       <div class="label" ${pageNum < totalPages ? 'style="page-break-after: always;"' : ''}>
@@ -355,9 +364,7 @@ export default function OrdersScreen() {
               <span class="item-name">${item.quantity}x ${escapeHtml(item.dishName)}</span>
               <span class="item-price">${item.subtotal.toFixed(2)}€</span>
             </div>
-            ${item.presetChanges
-              ? [...item.presetChanges.removed.map((n) => `SENZA ${n}`), ...item.presetChanges.added.map((n) => `+ ${n}`)].map((t) => `<div class="item-note"><b>${escapeHtml(t)}</b></div>`).join('')
-              : (item.composition || []).map((c, ci) => `<div class="item-note">${ci > 0 && c.groupId !== item.composition![0].groupId ? '+ ' : ''}${escapeHtml(c.name)}${c.quantity > 1 ? ` ×${c.quantity}` : ''}</div>`).join('')}
+            ${extraLines(item).map((l) => `<div class="item-note">${l.bold ? `<b>${escapeHtml(l.text)}</b>` : escapeHtml(l.text)}</div>`).join('')}
             ${item.notes ? `<div class="item-note">&gt; ${escapeHtml(item.notes)}</div>` : ''}
           </div>
         `).join('')}
@@ -498,8 +505,18 @@ export default function OrdersScreen() {
     `;
 
     try {
-      if (Platform.OS === 'web') {
-        // Browser (Windows, iPad): come nella vecchia app, il formato carta lo decide la finestra di stampa
+      if (Platform.OS === 'web' && isAppleTouch()) {
+        // iPad/iPhone: Safari non passa le misure alla stampante; un PDF da 62 mm sì (come l'app installata)
+        await shareLabelPdf({
+          orderNumber: order.orderNumber, channelLabel, serviceLabel,
+          customerName: order.customerName || 'Cliente Anonimo', address: customer?.address, phone: customer?.phone,
+          deliveryTime: order.deliveryTime, notes: order.notes, total: order.total, scale,
+          pages: itemPages.map((items) => items.map((it) => ({
+            quantity: it.quantity, dishName: it.dishName, subtotal: it.subtotal, lines: extraLines(it), notes: it.notes,
+          }))),
+        });
+      } else if (Platform.OS === 'web') {
+        // Windows/Mac: come nella vecchia app, il formato carta lo decide la finestra di stampa
         const printWindow = window.open('', '_blank');
         if (printWindow) {
           printWindow.document.write(htmlContent.replace('</body>', '<script>window.print();</script></body>'));

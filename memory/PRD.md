@@ -404,6 +404,13 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Suona a ogni nuovo piatto per la cucina di oggi (confronto per ordine+nome piatto tra un aggiornamento e il successivo: polling 15s del menu + aggiornamenti Cucina del Report); il primo tocco sullo schermo sblocca l'audio del browser (iPad)
 - Solo web (app installata nativa: nessun suono, manca libreria audio)
 
+## Stampa etichette iPad/iPhone — 01/12: PDF 62 mm + foglio Condividi
+- Screenshot cliente (Safari iPad → QL-810W): anteprima A4 anche senza `size`. Safari non passa misure alla stampante
+- Ora su iPad/iPhone (web) il tasto Stampa crea un PDF vero 62 mm × altezza del contenuto (jsPDF, `src/utils/orderLabelPdf.web.ts`, stub nativo `orderLabelPdf.ts`) e apre Condividi → "Stampa": iOS sceglie la carta dalla misura del PDF (come l'app installata). Senza Condividi apre il PDF in una scheda
+- Verificato con iPad simulato: 62×68 mm (1 etichetta), 62×75 + 62×40 mm (ordine diviso). Non provato su stampante reale
+- Windows/Mac: resta la stampa HTML senza `size` (Formato carta 62mm scelto nella finestra di Chrome)
+- jspdf importato da `jspdf/dist/jspdf.es.min.js` (il "main" node rompe il bundle web di Metro)
+
 ## Stampa etichette — 01/12: tornati al metodo della vecchia app (browser)
 - Causa: con `@page { size: 62mm …mm }` Chrome/Edge NASCONDONO "Formato carta" e "Scala" nella finestra di stampa e la stampante non riceve le misure → A4. La vecchia app usava `size: 60mm auto` (non valido = ignorato) e funzionava perché il formato lo sceglieva la finestra di stampa
 - Ora sul web: `@page { margin: 1.5mm 2mm }` senza size, body 56mm (come vecchia app); verificato con Chromium: carta 62x100 → PDF 62.1x100.2 mm 1 pagina, carta A4 → A4 (quindi decide la finestra di stampa). App nativa invariata (expo-print width/height)
