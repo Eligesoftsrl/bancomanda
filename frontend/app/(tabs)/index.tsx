@@ -372,8 +372,7 @@ export default function OrdersScreen() {
       </div>
     `;
 
-    // Altezza etichetta (rotolo 62mm): 95mm per etichetta se divisa, altrimenti stimata dal contenuto (65–95mm).
-    // Nel browser viene poi misurata sul contenuto vero.
+    // Altezza etichetta per l'app installata (rotolo 62mm): 95mm se divisa, altrimenti stimata dal contenuto (65–95mm)
     const estimateMm = () => {
       const deliveryMm = order.deliveryTime ? 10 * scale : 0;
       const notesMm = order.notes ? (10 + Math.ceil(order.notes.length / 22) * 3.5) * scale : 0;
@@ -390,9 +389,10 @@ export default function OrdersScreen() {
         <head>
           <meta charset="UTF-8">
           <style>
+            /* Nessun "size": un formato fisso nasconde "Formato carta" nella finestra di stampa del browser
+               e la stampante (Brother 62mm) non riceve le misure. Il formato si sceglie nella finestra di stampa. */
             @page {
-              size: 62mm ${labelMm}mm;
-              margin: 0;
+              margin: 1.5mm 2mm 1.5mm 2mm;
             }
             * {
               box-sizing: border-box;
@@ -400,7 +400,7 @@ export default function OrdersScreen() {
               print-color-adjust: exact;
             }
             html, body {
-              width: 62mm;
+              width: 56mm;
               margin: 0;
               padding: 0;
               page-break-inside: avoid;
@@ -411,7 +411,7 @@ export default function OrdersScreen() {
               font-size: ${fs(9)}pt;
               line-height: 1.2;
               color: #000;
-              padding: 1.5mm 3mm;
+              padding: 0;
             }
             * {
               page-break-inside: avoid;
@@ -499,17 +499,10 @@ export default function OrdersScreen() {
 
     try {
       if (Platform.OS === 'web') {
-        // Browser (Windows, iPad): la pagina è 62mm per l'altezza reale dell'etichetta, misurata prima di stampare.
-        // Con "60mm auto" (non valido) Chrome e Safari stampavano su A4.
-        const fitPage = needsSplit ? '' : `<script>
-          var h = Math.ceil(document.querySelector('.label').getBoundingClientRect().height * 25.4 / 96) + 5;
-          var st = document.createElement('style');
-          st.textContent = '@page { size: 62mm ' + Math.max(40, h) + 'mm; margin: 0; }';
-          document.head.appendChild(st);
-        </script>`;
+        // Browser (Windows, iPad): come nella vecchia app, il formato carta lo decide la finestra di stampa
         const printWindow = window.open('', '_blank');
         if (printWindow) {
-          printWindow.document.write(htmlContent.replace('</body>', `${fitPage}<script>window.print();</script></body>`));
+          printWindow.document.write(htmlContent.replace('</body>', '<script>window.print();</script></body>'));
           printWindow.document.close();
         }
       } else {

@@ -404,7 +404,12 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - Suona a ogni nuovo piatto per la cucina di oggi (confronto per ordine+nome piatto tra un aggiornamento e il successivo: polling 15s del menu + aggiornamenti Cucina del Report); il primo tocco sullo schermo sblocca l'audio del browser (iPad)
 - Solo web (app installata nativa: nessun suono, manca libreria audio)
 
-## Stampa etichette Brother QL-800 — nota 30/11 (nessuna modifica al codice)
+## Stampa etichette — 01/12: tornati al metodo della vecchia app (browser)
+- Causa: con `@page { size: 62mm …mm }` Chrome/Edge NASCONDONO "Formato carta" e "Scala" nella finestra di stampa e la stampante non riceve le misure → A4. La vecchia app usava `size: 60mm auto` (non valido = ignorato) e funzionava perché il formato lo sceglieva la finestra di stampa
+- Ora sul web: `@page { margin: 1.5mm 2mm }` senza size, body 56mm (come vecchia app); verificato con Chromium: carta 62x100 → PDF 62.1x100.2 mm 1 pagina, carta A4 → A4 (quindi decide la finestra di stampa). App nativa invariata (expo-print width/height)
+- La stampante reale del cliente è Brother QL-810W (Wi‑Fi, AirPrint)
+
+## Stampa etichette Brother QL-800 — nota 30/11 (superata dalla nota 01/12)
 - Il PDF dell'app è già 62 mm: l'A4 in anteprima dipende da stampante/driver, il browser non può imporre la carta a una stampante fisica
 - QL-800 = solo USB, niente AirPrint → dall'iPad non è stampabile direttamente (serve QL-810W/QL-820NWB o stampare dal PC)
 - PC Windows: Preferenze di stampa del QL-800 → Formato carta 62mm (rotolo continuo DK-22205), lunghezza 100 mm; in Chrome destinazione "Brother QL-800", Altre impostazioni → Formato carta 62mm, Margini Nessuno, Scala 100, senza intestazioni
