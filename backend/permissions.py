@@ -24,6 +24,7 @@ WRITE_RULES = (
 )
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 CASH_COLLECTED_RE = re.compile(r"^/api/orders/[^/]+/cash-collected$")
+RIDER_ASSIGN_RE = re.compile(r"^/api/orders/[^/]+/rider/?$")
 RIDER_REPORT = "/api/reports/riders"
 
 
@@ -58,6 +59,8 @@ def staff_denied(method: str, path: str, perms: Optional[dict]) -> bool:
         return False
     if CASH_COLLECTED_RE.match(path):
         return not p["cashCollect"]
+    if RIDER_ASSIGN_RE.match(path):  # chi prende gli ordini, non la cucina
+        return "orders" not in sections
     if method == "POST" and path == "/api/customers":  # cliente nuovo creato al volo da un ordine
         return not sections & {"orders", "customers"}
     for prefix, allowed in WRITE_RULES:

@@ -59,6 +59,7 @@ export const RidersTab = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [adding, setAdding] = useState(false);
+  const [showOff, setShowOff] = useState(false);
   const fetchRiders = useCallback(() => ownerApi.getRiders().then(setRiders).catch(() => setRiders([])), []);
   useEffect(() => { fetchRiders(); }, [fetchRiders]);
 
@@ -89,9 +90,16 @@ export const RidersTab = () => {
       </View>
       {riders === null && <ActivityIndicator color={C.secondary} />}
       {riders?.length === 0 && <Text style={[styles.note, { textAlign: 'center' }]} testID="riders-empty">Nessun rider ancora</Text>}
-      {riders?.map((r, i) => (
+      {riders?.filter((r) => r.active).map((r, i) => (
         <Appear key={r.id} index={i}><RiderRow rider={r} onSaved={fetchRiders} /></Appear>
       ))}
+      {!!riders?.some((r) => !r.active) && (
+        <PressableScale onPress={() => setShowOff((v) => !v)} style={styles.offToggle} testID="riders-inactive-toggle">
+          <Ionicons name={showOff ? 'chevron-up' : 'chevron-down'} size={16} color={C.text2} />
+          <Text style={styles.note}>Non disponibili ({riders.filter((r) => !r.active).length})</Text>
+        </PressableScale>
+      )}
+      {showOff && riders?.filter((r) => !r.active).map((r) => <RiderRow key={r.id} rider={r} onSaved={fetchRiders} />)}
     </View>
   );
 };
@@ -104,4 +112,5 @@ const styles = StyleSheet.create({
   icon: { width: 42, height: 42, borderRadius: 12, backgroundColor: C.secondarySoft, alignItems: 'center', justifyContent: 'center' },
   name: { fontFamily: FONT, fontSize: 16, fontWeight: '800', color: C.text },
   note: { fontFamily: FONT, fontSize: 13, color: C.text2 },
+  offToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, alignSelf: 'flex-start' },
 });

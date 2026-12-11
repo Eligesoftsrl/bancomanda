@@ -333,7 +333,7 @@ async def update_profile(profile_id: str, body: ProfileUpdate, request: Request,
     await ScopedDatabase(request.app.state.db).team_profiles.update_one({"_id": prof["_id"]}, {"$set": update})
     if body.permissions is not None:
         users = request.app.state.db.users
-        member_filter = {"tenant_id": user.tenant_id, "role": "staff", "profile_id": profile_id}
+        member_filter = {"tenant_id": user.tenant_id, "role": "staff", "profile_id": profile_id, "deleted_at": None}
         await users.update_many(member_filter, {"$set": {"permissions": update["permissions"]}})
         async for u in users.find(member_filter, {"_id": 1}):
             invalidate_password_version(str(u["_id"]))

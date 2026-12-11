@@ -432,3 +432,17 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 - P2: dividere index.tsx (~4.900 righe) e reports.tsx (~2.200 righe) in moduli
 - P2: lint globale (setState in useEffect preesistenti)
 - In attesa: pulizia definitiva categorie "Base Fit"/"Proteine Fit" dopo il passaggio definitivo
+
+
+## 2026-12 — Profili del team, rider e incassi ritirati (testato: iteration_28, backend 33/33)
+- Profili collaboratori (`team_profiles`, tenant-scoped, soft delete): preset Banconista / Banco / Cucina creati una volta per locale, modificabili; nuovi profili. Persona = profilo oppure "Personalizzato". Cambiare un profilo aggiorna i permessi di tutte le persone che lo hanno.
+- Nuovo permesso `cashCollect` ("Segna gli incassi ritirati"): titolare sempre; staff solo se abilitato dal titolare.
+- Rider = elenco di nomi senza accesso (`riders`, Impostazioni → Rider; nessuna eliminazione, solo "non disponibile"). Assegnazione solo su ordini `da_consegnare` (`PUT /api/orders/{id}/rider`, serve sezione Ordini). Cambiando tipologia si azzerano rider e incasso ritirato.
+- Incasso ritirato per singolo ordine (`PUT /api/orders/{id}/cash-collected`, solo ordini da consegnare): salva data/ora e chi l'ha segnato.
+- Report → modalità "Rider": giorno + filtro rider (Tutti / rider / Senza rider), totale, ritirato, da ritirare, importo di ogni ordine (`GET /api/reports/riders`, serve sezione Report + incassi o cashCollect).
+- File: backend `routes/owner.py`, `permissions.py`, `server.py`; frontend `components/settings/{TeamTab,ProfilesView,PermissionsFields,StaffEditor,RidersTab}.tsx`, `components/orders/RiderAssign.tsx`, `components/reports/RiderReport.tsx`, `services/ridersApi.ts`.
+
+### Backlog
+- P1: ordini dal sito in stato "Da confermare" (piano proposto, non approvato).
+- P2: rider sull'etichetta stampata e nell'Excel; "segna tutti ritirati" per rider a fine serata; riepilogo rider su più giorni.
+- Verifica utente: stampa reale Brother QL-810 con il nuovo PDF.

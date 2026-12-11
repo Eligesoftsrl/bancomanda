@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the profiles, riders and cash-collected features end to end on Pizzeria Napoli. Backend: E1's test_profiles_riders.py passed 7/7 and the new test_profiles_riders_extra.py passed 8/8. The new file covers owner-only 403s for staff, GET /api/riders for staff, the 403 when a staff member has neither revenue nor cashCollect, a cash-only staff member getting rider report 200 and range-summary 403, rider CRUD and validation, assign and unassign, bad or inactive rider -> 404, report filters (all and none) with collected/toCollect totals, collect toggle on and off, case-insensitive duplicate name 409 on PUT, profile delete keeping members' permissions as Personalizzato, a deleted profile_id -> 404, and read-only tenant isolation on Giorgio Bistrot. UI (Playwright, 1920 and 390): every flow in the request worked. Settings Rider tab: add, edit, availability toggle. Profiles view: presets, create, duplicate name toast, edit propagates to members, delete needs 2 taps. Staff editor: profile chips with summary, Personalizzato switches, profile chip on the card. Orders: rider chip on the ticket, rider tile with active riders only, Nessun rider, chip updates, no tile on non-delivery orders, and switching the type away from Da consegnare via Modifica clears the rider. Report Rider mode for staff: cash-only staff sees Giornaliero + Rider and can toggle Ritira/Ritirato, which shows 'Ritirato da <name> alle HH:MM' and updates totals; revenue-only staff sees read-only status; mario.sala sees no mode selector. Only phone-layout issues were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/orders/{id}/cash-collected", "issue": "No serviceType check, so any order (in_sede/da_ritirare) can be flagged as collected. Also, PATCH serviceType away from da_consegnare clears the rider but keeps cashCollected/cashCollectedBy."},
+      {"endpoint": "GET /api/reports/riders", "issue": "The 'date' param is not validated (any string returns an empty report rather than 400)."},
+      {"endpoint": "PUT /api/orders/{id}/rider", "issue": "WRITE_RULES lets staff with only the 'reports' section (e.g. the Cucina preset) assign riders. Check this is intended."},
+      {"endpoint": "Test data", "issue": "Riders cannot be deleted, so every run of test_profiles_riders.py / test_profiles_riders_extra.py leaves an inactive TEST rider (already 2x 'TEST Rider Bis', 'TEST_RiderX', 'TEST_UI Rider2'). The Rider tab list grows with inactive rows. Consider hiding or collapsing inactive riders, or a test-only cleanup."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Report -> Rider on phone (390px)", "issues": [
+        "Order rows (rider-order-{id}) keep amount + Ritira/Ritirato button on the same row as the text. The text column shrinks to about 55px: customer name shows as 'TEST ...', time as 'ore 20:3...', and 'Ritirato da Giuseppe Verdi alle 12:11' wraps over 5 lines. On compact width, put the amount and toggle on a second line under the name and address.",
+        "The sticky header (title + account + 'Aggiornato ora' pill + mode selector + date pill) takes about 240px of 844px, leaving little room for the list."
+      ]},
+      {"screen": "Settings modal on phone (390px)", "issues": ["With the 4 tabs (Azienda, Team, Rider, Sito e FTP), labels are cut off ('Azie...', 'Sito ...'). Use a horizontally scrollable tab bar or icon-only tabs on compact width."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_profiles_riders.py", "/app/backend/tests/test_profiles_riders_extra.py", "/app/test_reports/pytest/pytest_iter28.xml"],
+  "action_items": [
+    "Fix the RiderReport row layout on phone width (stack amount/toggle below the text when compact)",
+    "Make the Settings tab bar fit 4 tabs on phone (scrollable or icon-only)",
+    "Optional: limit cash-collected to da_consegnare orders, and reset cashCollected when the type changes away from delivery",
+    "Optional: validate the date in /api/reports/riders"
+  ],
+  "critical_code_review_comments": [
+    "routes/owner.py update_profile: member_filter does not exclude deleted_at staff, so soft-deleted members also get their permissions rewritten (harmless, but inconsistent with _members_by_profile)",
+    "server.py set_order_cash_collected: no serviceType guard (see minor backend issue)",
+    "app/(tabs)/reports.tsx is 2018 lines and app/(tabs)/index.tsx is very large; they should be split",
+    "New-profile editor starts with 'Ordini' ON (NEW_PERMS). This is fine, just noting it for test writers"
+  ],
+  "updated_files": ["/app/backend/tests/test_profiles_riders_extra.py"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% functional; 3 phone-layout design issues"},
+  "seed_data_creation": "Created and removed (all on Pizzeria Napoli): TEST_UI Profilo (deleted), staff test.uicash (deleted), TEST_InSede order (deleted), and test-module staff/profiles/orders (cleaned by fixtures). Left in place: inactive riders 'TEST_UI Rider2' and 'TEST_RiderX', which cannot be deleted by design. Smoke data was restored: order #2 cash not collected, #3 no rider. mario.sala permissions are unchanged (orders+reports, revenue false, cashCollect false, no profile). Giorgio Bistrot: only a login and GET /api/riders were done, plus one PUT cash-collected aimed at a Napoli order id that correctly returned 404. Nothing was written there.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sessions do not persist between browser_automation calls, so log in at the start of each script. RN-web Switch: click the div with the data-testid to toggle, and read state via `[data-testid=X] input`.checked. Remember that the new profile editor defaults to Ordini ON. Order ids today: #1 6b1be88de42c450fe1325fa3 (Luca, collected), #2 6b1be88ee42c450fe1325fa4 (Luca), #3 6b1be88ee42c450fe1325fa5 (no rider). Rider ids: Anna 6b1be88de42c450fe1325fa2, Luca 6b1be88de42c450fe1325fa1."
+}

@@ -48,9 +48,9 @@ export const SettingsModal = ({ visible, onClose }: { visible: boolean; onClose:
             {TABS.map((t) => {
               const on = tab === t.id;
               return (
-                <PressableScale key={t.id} containerStyle={{ flex: 1 }} onPress={() => setTab(t.id)} style={[styles.tab, on && styles.tabOn]} testID={`settings-tab-${t.id}`}>
+                <PressableScale key={t.id} containerStyle={{ flex: phone && !on ? 0.6 : 1 }} accessibilityLabel={t.label} onPress={() => setTab(t.id)} style={[styles.tab, on && styles.tabOn]} testID={`settings-tab-${t.id}`}>
                   <Ionicons name={(on ? t.icon : `${t.icon}-outline`) as any} size={17} color={on ? C.primary : C.text2} />
-                  <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>{t.label}</Text>
+                  {(!phone || on) && <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>{t.label}</Text>}
                 </PressableScale>
               );
             })}

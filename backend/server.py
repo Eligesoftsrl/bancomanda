@@ -1320,7 +1320,7 @@ async def update_order_info(order_id: str, update: OrderUpdateInfo):
             raise HTTPException(status_code=400, detail="serviceType non valido")
         update_dict["serviceType"] = update.serviceType
         if update.serviceType != "da_consegnare":
-            update_dict.update({"riderId": None, "riderName": None})
+            update_dict.update({"riderId": None, "riderName": None, "cashCollected": False, "cashCollectedAt": None, "cashCollectedBy": None})
     
     if not update_dict:
         raise HTTPException(status_code=400, detail="Nessun dato da aggiornare")
@@ -1615,6 +1615,8 @@ async def set_order_cash_collected(order_id: str, body: OrderCashCollectedUpdate
     if user.role == "staff" and not normalize_permissions(await user_permissions(raw_db, user.id))["cashCollect"]:
         raise HTTPException(status_code=403, detail=STAFF_DENIED_MESSAGE)
     order = await _order_or_404(order_id)
+    if order.get("serviceType") != "da_consegnare":
+        raise HTTPException(status_code=400, detail="L'incasso ritirato vale solo per gli ordini da consegnare")
     update = {"cashCollected": body.collected, "cashCollectedAt": None, "cashCollectedBy": None}
     if body.collected:
         update.update({"cashCollectedAt": datetime.now(timezone.utc), "cashCollectedBy": await _order_author(user)})
@@ -2084,6 +2086,10 @@ async def get_orders_by_staff(start_date: str, end_date: str):
 @api_router.get("/reports/riders")
 async def get_rider_report(date: str, rider_id: Optional[str] = None):
     """Consegne del giorno per rider: totali e singoli ordini. rider_id "" = senza rider, assente = tutti"""
+    try:
+        datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Data non valida")
     orders = await db.orders.find(
         {"menuDate": date, "serviceType": "da_consegnare", "status": {"$ne": "annullato"}}, {"receiptImage": 0}
     ).sort("orderNumber", 1).to_list(2000)
