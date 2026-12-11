@@ -1055,6 +1055,7 @@ export default function OrdersScreen() {
         placeholderTextColor={C.muted}
         autoCapitalize="none"
         autoCorrect={false}
+        autoComplete="off"
         testID="orders-search-input"
       />
       {orderSearchQuery.length > 0 && (
