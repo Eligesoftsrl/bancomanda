@@ -20,6 +20,7 @@ export const usePermissions = () => {
   return {
     isOwner,
     revenue: isOwner || !!user?.permissions?.revenue,
+    cashCollect: isOwner || !!user?.permissions?.cashCollect,
     can: (s?: Section) => !s || allowed.includes(s),
     firstPath: SECTIONS.find((s) => allowed.includes(s.id))?.path || '/',
   };

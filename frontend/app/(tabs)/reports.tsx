@@ -27,6 +27,7 @@ import { C, FONT } from '../../src/theme/tokens';
 import { Appear } from '../../src/components/motion/Appear';
 import { PageHeader } from '../../src/components/ui2/PageHeader';
 import { DatePill } from '../../src/components/ui2/DatePill';
+import { RiderReport } from '../../src/components/reports/RiderReport';
 import { StatCard } from '../../src/components/ui2/StatCard';
 import { RevenueChart } from '../../src/components/reports/RevenueChart';
 import { DailyOverview } from '../../src/components/reports/DailyOverview';
@@ -55,12 +56,13 @@ const CHANNEL_LABELS: Record<string, string> = {
 };
 
 
-type ReportMode = 'daily' | 'range';
+type ReportMode = 'daily' | 'range' | 'riders';
 
 export default function ReportsScreen() {
   const isCompactR = useWindowDimensions().width < 768;
   const { selectedDate, setSelectedDate } = useAppStore();
-  const { revenue, can } = usePermissions();
+  const { revenue, can, cashCollect } = usePermissions();
+  const [riderReloadKey, setRiderReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [summary, setSummary] = useState<DailySummary | null>(null);
@@ -71,6 +73,7 @@ export default function ReportsScreen() {
   const [reportMode, setReportMode] = useState<ReportMode>('daily');
   // Incassi tolti dal titolare durante la sessione: si torna al giornaliero
   if (!revenue && reportMode === 'range') setReportMode('daily');
+  if (!revenue && !cashCollect && reportMode === 'riders') setReportMode('daily');
   const [startDate, setStartDate] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   
@@ -277,6 +280,7 @@ export default function ReportsScreen() {
   };
 
   useEffect(() => {
+    if (reportMode === 'riders') return;
     if (reportMode === 'daily') {
       loadDailyData();
     } else {
@@ -291,6 +295,11 @@ export default function ReportsScreen() {
 
   // --- Silent live sync ogni 30s per Reports (kitchen + porzionatura + orders per la data corrente) ---
   const silentSyncReports = async () => {
+    if (reportMode === 'riders') {
+      setRiderReloadKey((k) => k + 1);
+      setLastReportSyncAt(Date.now());
+      return;
+    }
     try {
       const promises: Promise<any>[] = [];
       if (reportMode === 'daily') {
@@ -345,7 +354,9 @@ export default function ReportsScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    if (reportMode === 'daily') {
+    if (reportMode === 'riders') {
+      setRiderReloadKey((k) => k + 1);
+    } else if (reportMode === 'daily') {
       await loadDailyData();
       await loadKitchen();
     } else {
@@ -418,7 +429,7 @@ export default function ReportsScreen() {
       >
         <View style={[styles.reportToolbar, isCompactR && styles.reportToolbarCompact]} testID="report-toolbar">
         {/* Mode Selector (il periodo riguarda gli incassi) */}
-        {revenue && (
+        {(revenue || cashCollect) && (
         <View style={[styles.modeSelector, isCompactR && styles.modeSelectorCompact]}>
           <TouchableOpacity
             style={[styles.modeButton, reportMode === 'daily' && styles.modeButtonActive]}
@@ -429,6 +440,7 @@ export default function ReportsScreen() {
               Giornaliero
             </Text>
           </TouchableOpacity>
+          {revenue && (
           <TouchableOpacity
             style={[styles.modeButton, reportMode === 'range' && styles.modeButtonActive]}
             onPress={() => setReportMode('range')}
@@ -438,11 +450,21 @@ export default function ReportsScreen() {
               Periodo
             </Text>
           </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[styles.modeButton, reportMode === 'riders' && styles.modeButtonActive]}
+            onPress={() => setReportMode('riders')}
+            testID="report-mode-riders"
+          >
+            <Text style={[styles.modeButtonText, reportMode === 'riders' && styles.modeButtonTextActive]}>
+              Rider
+            </Text>
+          </TouchableOpacity>
         </View>
         )}
         
         {/* Date Selector */}
-        {reportMode === 'daily' ? (
+        {reportMode !== 'range' ? (
           <View style={[styles.dateSelector, isCompactR && styles.dateSelectorCompact]}>
             <DatePill selectedDate={selectedDate} onChange={changeDate} compact={isCompactR} idPrefix="report-" />
           </View>
@@ -525,6 +547,9 @@ export default function ReportsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A1FF" />
         }
       >
+        {reportMode === 'riders' ? (
+          <RiderReport date={selectedDate} canCollect={cashCollect} reloadKey={riderReloadKey} />
+        ) : (<>
         {reportMode === 'daily' && revenue && (
           <DailyOverview
             date={selectedDate}
@@ -990,7 +1015,7 @@ export default function ReportsScreen() {
         </View>
         </View>
         </View>
-
+        </>)}
       </ScrollView>
 
       {/* Calendar Modal for selecting date range */}

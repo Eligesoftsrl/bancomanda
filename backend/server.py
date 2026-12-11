@@ -32,7 +32,8 @@ raw_db = client[DB_NAME]
 from tenancy import ScopedDatabase, TenantContextMiddleware
 from tenant_profile import FtpNotConfigured, current_tenant_doc, encrypt_secret, ftp_config, ftp_error_message, ftp_upload_menu_json, logo_data_url, menu_message
 from auth.jwt_handler import hash_password
-from auth.dependencies import CurrentUser, get_current_user, require_roles
+from auth.dependencies import CurrentUser, get_current_user, require_roles, user_permissions
+from permissions import STAFF_DENIED_MESSAGE, normalize_permissions
 from orders_export import build_orders_workbook, filters_text
 from composable import CompositionEntry, PresetChanges, Selection, build_composition, composition_extra, load_groups, preset_changes, preset_summary, public_options, validate_group_ids
 
@@ -276,6 +277,12 @@ class OrderAddItem(BaseModel):
 class OrderUpdateStatus(BaseModel):
     status: str
 
+class OrderRiderUpdate(BaseModel):
+    riderId: Optional[str] = None  # None = togli il rider
+
+class OrderCashCollectedUpdate(BaseModel):
+    collected: bool
+
 class OrderItemStatusUpdate(BaseModel):
     itemStatus: str  # pending, ready, problem
 
@@ -299,6 +306,11 @@ class Order(OrderBase):
     menuDate: str
     createdAt: datetime
     takenBy: Optional[OrderAuthor] = None  # chi ha preso l'ordine (assente negli ordini più vecchi)
+    riderId: Optional[str] = None  # solo ordini da consegnare
+    riderName: Optional[str] = None
+    cashCollected: bool = False  # incasso ritirato dalla direzione
+    cashCollectedAt: Optional[datetime] = None
+    cashCollectedBy: Optional[OrderAuthor] = None
 
 # Mancate Vendite (Missed Sales)
 class MissedSaleBase(BaseModel):
@@ -1307,6 +1319,8 @@ async def update_order_info(order_id: str, update: OrderUpdateInfo):
         if update.serviceType not in ("in_sede", "da_ritirare", "da_consegnare"):
             raise HTTPException(status_code=400, detail="serviceType non valido")
         update_dict["serviceType"] = update.serviceType
+        if update.serviceType != "da_consegnare":
+            update_dict.update({"riderId": None, "riderName": None})
     
     if not update_dict:
         raise HTTPException(status_code=400, detail="Nessun dato da aggiornare")
@@ -1565,6 +1579,47 @@ async def update_order_payment(order_id: str, payment_update: OrderPaymentUpdate
     
     updated_order = await db.orders.find_one({"_id": ObjectId(order_id)})
     return Order(id=str(updated_order["_id"]), **{k: v for k, v in updated_order.items() if k != "_id"})
+
+@api_router.get("/riders")
+async def list_riders():
+    """Rider attivi del locale, da assegnare agli ordini da consegnare"""
+    return [{"id": str(r["_id"]), "name": r["name"], "phone": r.get("phone", "")}
+            async for r in db.riders.find({"active": True}).sort("name", 1)]
+
+async def _order_or_404(order_id: str) -> dict:
+    order = await db.orders.find_one({"_id": ObjectId(order_id)}) if ObjectId.is_valid(order_id) else None
+    if not order:
+        raise HTTPException(status_code=404, detail="Ordine non trovato")
+    return order
+
+def _order_out(doc: dict) -> Order:
+    return Order(id=str(doc["_id"]), **{k: v for k, v in doc.items() if k != "_id"})
+
+@api_router.put("/orders/{order_id}/rider", response_model=Order)
+async def assign_order_rider(order_id: str, body: OrderRiderUpdate):
+    order = await _order_or_404(order_id)
+    if order.get("serviceType") != "da_consegnare":
+        raise HTTPException(status_code=400, detail="Il rider si assegna solo agli ordini da consegnare")
+    update = {"riderId": None, "riderName": None}
+    if body.riderId:
+        rider = await db.riders.find_one({"_id": ObjectId(body.riderId), "active": True}) if ObjectId.is_valid(body.riderId) else None
+        if not rider:
+            raise HTTPException(status_code=404, detail="Rider non trovato")
+        update = {"riderId": body.riderId, "riderName": rider["name"]}
+    await db.orders.update_one({"_id": order["_id"]}, {"$set": update})
+    return _order_out(await db.orders.find_one({"_id": order["_id"]}))
+
+@api_router.put("/orders/{order_id}/cash-collected", response_model=Order)
+async def set_order_cash_collected(order_id: str, body: OrderCashCollectedUpdate, user: CurrentUser = Depends(get_current_user)):
+    """Incasso dell'ordine ritirato dalla direzione (titolare o profili con il permesso)"""
+    if user.role == "staff" and not normalize_permissions(await user_permissions(raw_db, user.id))["cashCollect"]:
+        raise HTTPException(status_code=403, detail=STAFF_DENIED_MESSAGE)
+    order = await _order_or_404(order_id)
+    update = {"cashCollected": body.collected, "cashCollectedAt": None, "cashCollectedBy": None}
+    if body.collected:
+        update.update({"cashCollectedAt": datetime.now(timezone.utc), "cashCollectedBy": await _order_author(user)})
+    await db.orders.update_one({"_id": order["_id"]}, {"$set": update})
+    return _order_out(await db.orders.find_one({"_id": order["_id"]}))
 
 @api_router.put("/orders/{order_id}/receipt", response_model=Order)
 async def update_order_receipt(order_id: str, receipt_update: OrderReceiptUpdate):
@@ -2025,6 +2080,43 @@ async def get_orders_by_staff(start_date: str, end_date: str):
         "id": r["_id"], "name": r["name"] if r["_id"] else None, "role": r["role"] if r["_id"] else None,
         "totalOrders": r["orders"], "totalRevenue": round(r["revenue"] or 0, 2),
     } async for r in db.orders.aggregate(pipeline)]
+
+@api_router.get("/reports/riders")
+async def get_rider_report(date: str, rider_id: Optional[str] = None):
+    """Consegne del giorno per rider: totali e singoli ordini. rider_id "" = senza rider, assente = tutti"""
+    orders = await db.orders.find(
+        {"menuDate": date, "serviceType": "da_consegnare", "status": {"$ne": "annullato"}}, {"receiptImage": 0}
+    ).sort("orderNumber", 1).to_list(2000)
+    summary: dict = {}
+    for o in orders:
+        key = o.get("riderId") or ""
+        row = summary.setdefault(key, {"riderId": key or None, "riderName": o.get("riderName") if key else None, "orders": 0, "total": 0.0, "collected": 0.0})
+        row["orders"] += 1
+        row["total"] += o.get("total") or 0
+        if o.get("cashCollected"):
+            row["collected"] += o.get("total") or 0
+    if rider_id is not None:
+        orders = [o for o in orders if (o.get("riderId") or "") == rider_id]
+    cust_ids = [ObjectId(o["customerId"]) for o in orders if o.get("customerId") and ObjectId.is_valid(o["customerId"])]
+    addresses = {str(c["_id"]): c.get("address", "") async for c in db.customers.find({"_id": {"$in": cust_ids}}, {"address": 1})}
+
+    def money(row):
+        return {**row, "total": round(row["total"], 2), "collected": round(row["collected"], 2), "toCollect": round(row["total"] - row["collected"], 2)}
+
+    total = sum(o.get("total") or 0 for o in orders)
+    collected = sum(o.get("total") or 0 for o in orders if o.get("cashCollected"))
+    return {
+        "date": date,
+        "riders": [money(r) for r in sorted(summary.values(), key=lambda r: (r["riderId"] is None, (r["riderName"] or "").lower()))],
+        "totals": money({"orders": len(orders), "total": total, "collected": collected}),
+        "orders": [{
+            "id": str(o["_id"]), "orderNumber": o.get("orderNumber"), "createdAt": o.get("createdAt"),
+            "customerName": o.get("customerName") or "", "address": addresses.get(o.get("customerId") or "", ""),
+            "deliveryTime": o.get("deliveryTime") or "", "total": round(o.get("total") or 0, 2), "isPaid": bool(o.get("isPaid")),
+            "status": o.get("status"), "riderId": o.get("riderId"), "riderName": o.get("riderName"),
+            "cashCollected": bool(o.get("cashCollected")), "cashCollectedAt": o.get("cashCollectedAt"), "cashCollectedBy": o.get("cashCollectedBy"),
+        } for o in orders],
+    }
 
 @api_router.get("/reports/hourly-revenue")
 async def get_hourly_revenue(date: str):

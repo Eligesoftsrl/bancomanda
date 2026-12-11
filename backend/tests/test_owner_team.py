@@ -62,7 +62,7 @@ def test_staff_login_returns_permissions(staff):
     data = staff_token(staff)
     assert data["user"]["role"] == "staff"
     assert data["user"]["username"] == staff["username"]
-    assert data["user"]["permissions"] == {"sections": ["orders", "reports"], "revenue": False}
+    assert data["user"]["permissions"] == {"sections": ["orders", "reports"], "revenue": False, "cashCollect": False}
 
 
 @pytest.mark.parametrize("method,path,expected", [

@@ -53,6 +53,9 @@ export const OrderTicket = ({ order, selected, onOpen, onPrint, onTogglePayment,
         {channel && <Chip icon={channel.icon} label={channel.label} />}
         <Chip icon={service.icon} label={service.label} />
         {!!order.deliveryTime && <Chip icon="time-outline" label={`Ora: ${order.deliveryTime}`} tone="amber" testID={`order-delivery-${order.id}`} />}
+        {order.serviceType === 'da_consegnare' && (
+          <Chip icon="bicycle-outline" label={order.riderName || 'Rider da assegnare'} tone={order.riderName ? undefined : 'amber'} testID={`order-rider-${order.id}`} />
+        )}
       </View>
 
       {order.items.length > 0 && (

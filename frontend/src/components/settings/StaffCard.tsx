@@ -21,6 +21,10 @@ export const StaffCard = ({ staff, onPress }: { staff: StaffMember; onPress: () 
         </View>
       </View>
       <View style={styles.chips}>
+        <View style={[styles.chip, styles.chipProfile]} testID={`team-member-profile-${staff.username}`}>
+          <Ionicons name="id-card-outline" size={13} color="#fff" />
+          <Text style={[styles.chipText, { color: '#fff' }]}>{staff.profile_name || 'Personalizzato'}</Text>
+        </View>
         {SECTIONS.filter((s) => staff.permissions.sections.includes(s.id)).map((s) => (
           <View key={s.id} style={styles.chip}>
             <Ionicons name={`${s.icon}-outline` as any} size={13} color={C.primaryDark} />
@@ -33,6 +37,12 @@ export const StaffCard = ({ staff, onPress }: { staff: StaffMember; onPress: () 
             {staff.permissions.revenue ? 'Vede gli incassi' : 'Incassi nascosti'}
           </Text>
         </View>
+        {staff.permissions.cashCollect && (
+          <View style={[styles.chip, { backgroundColor: C.successSoft }]}>
+            <Ionicons name="wallet-outline" size={13} color={C.success} />
+            <Text style={[styles.chipText, { color: C.success }]}>Segna incassi ritirati</Text>
+          </View>
+        )}
       </View>
     </View>
     <Ionicons name="chevron-forward" size={18} color={C.muted} />
@@ -58,5 +68,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 3, borderRadius: R.pill, backgroundColor: C.primarySoft },
   chipMuted: { backgroundColor: C.sunken },
+  chipProfile: { backgroundColor: C.text },
   chipText: { fontFamily: FONT, fontSize: 12, fontWeight: '700', color: C.primaryDark },
 });

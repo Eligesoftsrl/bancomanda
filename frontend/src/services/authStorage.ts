@@ -11,7 +11,7 @@ export interface AuthUser {
   tenant_id?: string | null;
   tenant_name?: string | null;
   username?: string | null;
-  permissions?: { sections: string[]; revenue: boolean };
+  permissions?: { sections: string[]; revenue: boolean; cashCollect?: boolean };
 }
 
 export interface StoredSession {

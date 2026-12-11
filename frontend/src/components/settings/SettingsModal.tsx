@@ -8,12 +8,14 @@ import { C, FONT, R, elevation } from '../../theme/tokens';
 import { CompanyTab } from './CompanyTab';
 import { SiteTab } from './SiteTab';
 import { TeamTab } from './TeamTab';
+import { RidersTab } from './RidersTab';
 import { Btn } from './parts';
 
-type Tab = 'company' | 'team' | 'site';
+type Tab = 'company' | 'team' | 'riders' | 'site';
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'company', label: 'Azienda', icon: 'business' },
   { id: 'team', label: 'Team', icon: 'people' },
+  { id: 'riders', label: 'Rider', icon: 'bicycle' },
   { id: 'site', label: 'Sito e FTP', icon: 'globe' },
 ];
 
@@ -55,8 +57,9 @@ export const SettingsModal = ({ visible, onClose }: { visible: boolean; onClose:
           </View>
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyInner} keyboardShouldPersistTaps="handled">
             {tab === 'team' && <TeamTab />}
-            {tab !== 'team' && !settings && !error && <ActivityIndicator color={C.primary} style={{ marginVertical: 40 }} />}
-            {tab !== 'team' && error && (
+            {tab === 'riders' && <RidersTab />}
+            {(tab === 'company' || tab === 'site') && !settings && !error && <ActivityIndicator color={C.primary} style={{ marginVertical: 40 }} />}
+            {(tab === 'company' || tab === 'site') && error && (
               <View style={{ alignItems: 'center', gap: 10, marginVertical: 30 }}>
                 <Text style={styles.subtitle}>Impossibile caricare le impostazioni.</Text>
                 <Btn label="Riprova" tone="soft" onPress={load} testID="settings-retry" />

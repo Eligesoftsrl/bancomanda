@@ -113,6 +113,11 @@ export interface Order {
   deliveryTime?: string;
   createdAt: string;
   takenBy?: { id: string; name: string; role: 'owner' | 'staff' } | null;
+  riderId?: string | null;
+  riderName?: string | null;
+  cashCollected?: boolean;
+  cashCollectedAt?: string | null;
+  cashCollectedBy?: { id: string; name: string; role: 'owner' | 'staff' } | null;
 }
 
 export interface MissedSale {

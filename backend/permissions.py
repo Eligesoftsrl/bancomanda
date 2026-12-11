@@ -1,8 +1,9 @@
 """Cosa può vedere e fare un membro del team (ruolo staff). Il titolare vede tutto."""
+import re
 from typing import Optional
 
 SECTIONS = ("orders", "menu", "dishes", "customers", "reports")
-OWNER_PERMISSIONS = {"sections": list(SECTIONS), "revenue": True}
+OWNER_PERMISSIONS = {"sections": list(SECTIONS), "revenue": True, "cashCollect": True}
 STAFF_DENIED_MESSAGE = "Non hai il permesso per questa funzione. Chiedi al titolare."
 
 OWNER_ONLY = ("/api/owner", "/api/setup")
@@ -22,6 +23,8 @@ WRITE_RULES = (
     ("/api/customers", {"customers"}),
 )
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+CASH_COLLECTED_RE = re.compile(r"^/api/orders/[^/]+/cash-collected$")
+RIDER_REPORT = "/api/reports/riders"
 
 
 def _under(path: str, prefix: str) -> bool:
@@ -31,7 +34,11 @@ def _under(path: str, prefix: str) -> bool:
 def normalize_permissions(perms: Optional[dict]) -> dict:
     perms = perms or {}
     chosen = perms.get("sections") or []
-    return {"sections": [s for s in SECTIONS if s in chosen], "revenue": bool(perms.get("revenue"))}
+    return {
+        "sections": [s for s in SECTIONS if s in chosen],
+        "revenue": bool(perms.get("revenue")),
+        "cashCollect": bool(perms.get("cashCollect")),  # segna gli incassi come ritirati dalla direzione
+    }
 
 
 def permissions_for(user: dict) -> dict:
@@ -43,10 +50,14 @@ def staff_denied(method: str, path: str, perms: Optional[dict]) -> bool:
     sections = set(p["sections"])
     if any(_under(path, x) for x in OWNER_ONLY):
         return True
+    if _under(path, RIDER_REPORT):
+        return "reports" not in sections or not (p["revenue"] or p["cashCollect"])
     if _under(path, "/api/reports"):
         return "reports" not in sections or (not p["revenue"] and any(_under(path, x) for x in REVENUE_PATHS))
     if method in READ_METHODS:
         return False
+    if CASH_COLLECTED_RE.match(path):
+        return not p["cashCollect"]
     if method == "POST" and path == "/api/customers":  # cliente nuovo creato al volo da un ordine
         return not sections & {"orders", "customers"}
     for prefix, allowed in WRITE_RULES:

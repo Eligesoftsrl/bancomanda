@@ -7,11 +7,14 @@ export type FtpSettings = { host: string; port: number; user: string; directory:
 export type OwnerSettings = {
   id: string; name: string; slug: string; company: CompanyInfo; menu: MenuMessages; ftp: FtpSettings; logo_url: string | null;
 };
-export type StaffPermissions = { sections: string[]; revenue: boolean };
+export type StaffPermissions = { sections: string[]; revenue: boolean; cashCollect: boolean };
 export type StaffMember = {
   id: string; name: string; username: string; permissions: StaffPermissions; disabled: boolean; last_login: string | null;
+  profile_id: string | null; profile_name: string | null;
 };
-export type StaffInput = { name: string; username: string; password: string; permissions: StaffPermissions };
+export type StaffInput = { name: string; username: string; password: string; profile_id?: string | null; permissions?: StaffPermissions };
+export type TeamProfile = { id: string; name: string; permissions: StaffPermissions; members: number };
+export type Rider = { id: string; name: string; phone: string; active: boolean };
 
 // Impostazioni del titolare (solo account titolare)
 export const ownerApi = {
@@ -32,10 +35,19 @@ export const ownerApi = {
   deleteLogo: async (): Promise<OwnerSettings> => (await api.delete('/owner/logo')).data,
   getTeam: async (): Promise<StaffMember[]> => (await api.get('/owner/team')).data,
   createStaff: async (body: StaffInput): Promise<StaffMember> => (await api.post('/owner/team', body)).data,
-  updateStaff: async (id: string, body: Partial<{ name: string; permissions: StaffPermissions; disabled: boolean }>): Promise<StaffMember> =>
+  updateStaff: async (id: string, body: Partial<{ name: string; profile_id: string; permissions: StaffPermissions; disabled: boolean }>): Promise<StaffMember> =>
     (await api.put(`/owner/team/${id}`, body)).data,
   resetStaffPassword: async (id: string, password: string) => (await api.post(`/owner/team/${id}/password`, { password })).data,
   removeStaff: async (id: string) => (await api.delete(`/owner/team/${id}`)).data,
+  getProfiles: async (): Promise<TeamProfile[]> => (await api.get('/owner/profiles')).data,
+  createProfile: async (body: { name: string; permissions: StaffPermissions }): Promise<TeamProfile> => (await api.post('/owner/profiles', body)).data,
+  updateProfile: async (id: string, body: Partial<{ name: string; permissions: StaffPermissions }>): Promise<TeamProfile> =>
+    (await api.put(`/owner/profiles/${id}`, body)).data,
+  removeProfile: async (id: string) => (await api.delete(`/owner/profiles/${id}`)).data,
+  getRiders: async (): Promise<Rider[]> => (await api.get('/owner/riders')).data,
+  createRider: async (body: { name: string; phone: string }): Promise<Rider> => (await api.post('/owner/riders', body)).data,
+  updateRider: async (id: string, body: Partial<{ name: string; phone: string; active: boolean }>): Promise<Rider> =>
+    (await api.put(`/owner/riders/${id}`, body)).data,
 };
 
 // Excel degli ordini del periodo (stessi filtri dell'elenco)

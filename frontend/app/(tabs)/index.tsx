@@ -42,6 +42,7 @@ import { CHANNELS, STATUS_LABELS, STATUS_ICONS, serviceOf } from '../../src/comp
 import { OrdersHeader } from '../../src/components/orders/OrdersHeader';
 import { StatusCounters } from '../../src/components/orders/StatusCounters';
 import { OrderTicket } from '../../src/components/orders/OrderTicket';
+import { RiderAssign } from '../../src/components/orders/RiderAssign';
 import { EmptyOrders } from '../../src/components/orders/EmptyOrders';
 import { PressableScale } from '../../src/components/motion/PressableScale';
 import { Appear } from '../../src/components/motion/Appear';
@@ -1636,6 +1637,12 @@ export default function OrdersScreen() {
                           <Text style={[styles.infoTileValue, styles.infoTileNotes]}>{selectedOrder.notes}</Text>
                         </View>
                       </Appear>
+                    )}
+                    {selectedOrder?.serviceType === 'da_consegnare' && (
+                      <RiderAssign order={selectedOrder} onUpdated={(updated) => {
+                        setSelectedOrder(updated);
+                        setOrders(orders.map(o => o.id === updated.id ? updated : o));
+                      }} />
                     )}
                   </View>
                 ) : (
