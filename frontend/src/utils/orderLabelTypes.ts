@@ -10,6 +10,7 @@ export type LabelInput = {
   address?: string;
   phone?: string;
   deliveryTime?: string;
+  rider?: string;
   notes?: string;
   total: number;
   scale: number;

@@ -444,5 +444,6 @@ Layout finale validato dall'utente per stampante a rotolo adesivo 62mm:
 
 ### Backlog
 - P1: ordini dal sito in stato "Da confermare" (piano proposto, non approvato).
-- P2: rider sull'etichetta stampata e nell'Excel; "segna tutti ritirati" per rider a fine serata; riepilogo rider su più giorni.
+- 2026-12: FATTO rider sull'etichetta (riquadro "RIDER: nome" sotto l'ora, su ogni etichetta, HTML + PDF iPad).
+- P2: rider nell'Excel; "segna tutti ritirati" per rider a fine serata; riepilogo rider su più giorni.
 - Verifica utente: stampa reale Brother QL-810 con il nuovo PDF.

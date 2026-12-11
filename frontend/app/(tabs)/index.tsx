@@ -331,6 +331,8 @@ export default function OrdersScreen() {
     const channelLabel = CHANNELS.find(c => c.id === order.channel)?.label || 'Persona';
     const serviceLabel = order.serviceType === 'da_consegnare' ? 'DA CONSEGNARE' :
       order.serviceType === 'da_ritirare' ? 'DA RITIRARE' : 'IN SEDE';
+    // Rider su ogni etichetta (ogni busta): solo ordini da consegnare con rider assegnato
+    const rider = order.serviceType === 'da_consegnare' ? order.riderName || '' : '';
 
     // Righe sotto il piatto: modifiche "SENZA / +" dei piatti già composti o scelte dei componibili
     const extraLines = (item: typeof order.items[number]) => item.presetChanges
@@ -354,6 +356,7 @@ export default function OrdersScreen() {
         </div>
 
         ${order.deliveryTime ? `<div class="delivery-time">ORA: ${escapeHtml(order.deliveryTime)}</div>` : ''}
+        ${rider ? `<div class="rider">RIDER: ${escapeHtml(rider)}</div>` : ''}
 
         ${isFirst && order.notes ? `<div class="notes-box"><span class="bold">NOTE:</span> ${escapeHtml(order.notes)}</div>` : ''}
 
@@ -382,7 +385,7 @@ export default function OrdersScreen() {
 
     // Altezza etichetta per l'app installata (rotolo 62mm): 95mm se divisa, altrimenti stimata dal contenuto (65–95mm)
     const estimateMm = () => {
-      const deliveryMm = order.deliveryTime ? 10 * scale : 0;
+      const deliveryMm = (order.deliveryTime ? 10 * scale : 0) + (rider ? 9 * scale : 0);
       const notesMm = order.notes ? (10 + Math.ceil(order.notes.length / 22) * 3.5) * scale : 0;
       const itemsMm = order.items.reduce((acc, it) => {
         const extraNameLines = Math.max(0, Math.floor(it.dishName.length / 24));
@@ -458,6 +461,15 @@ export default function OrdersScreen() {
               padding: ${mm(0.8)}mm 0;
               border: 1px solid #000;
             }
+            .rider {
+              text-align: center;
+              font-size: ${fs(10)}pt;
+              font-weight: 700;
+              margin: ${mm(1.5)}mm 0;
+              padding: ${mm(0.8)}mm 0;
+              border: 2px solid #000;
+              word-wrap: break-word;
+            }
             .notes-box {
               margin: ${mm(1)}mm 0;
               padding: ${mm(0.8)}mm;
@@ -511,7 +523,7 @@ export default function OrdersScreen() {
         await shareLabelPdf({
           orderNumber: order.orderNumber, channelLabel, serviceLabel,
           customerName: order.customerName || 'Cliente Anonimo', address: customer?.address, phone: customer?.phone,
-          deliveryTime: order.deliveryTime, notes: order.notes, total: order.total, scale,
+          deliveryTime: order.deliveryTime, rider, notes: order.notes, total: order.total, scale,
           pages: itemPages.map((items) => items.map((it) => ({
             quantity: it.quantity, dishName: it.dishName, subtotal: it.subtotal, lines: extraLines(it), notes: it.notes,
           }))),

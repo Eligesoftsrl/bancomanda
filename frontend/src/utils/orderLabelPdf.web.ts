@@ -64,6 +64,7 @@ const drawLabel = (p: Pen, input: LabelInput, pageIdx: number) => {
   if (isFirst && input.address) text(p, input.address, 8);
   if (isFirst && input.phone) text(p, `Tel: ${input.phone}`, 8);
   if (input.deliveryTime) boxed(p, false, () => text(p, `ORA: ${input.deliveryTime}`, 11, { bold: true, align: 'center' }));
+  if (input.rider) boxed(p, false, () => text(p, `RIDER: ${input.rider}`, 10, { bold: true, align: 'center' }));
   if (isFirst && input.notes) boxed(p, true, () => text(p, `NOTE: ${input.notes}`, 7.5, { indent: 0.8, width: CONTENT - 0.8 }));
   rule(p);
   pages[pageIdx].forEach((item) => {
